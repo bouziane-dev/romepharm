@@ -1,0 +1,394 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { Search, Plus, RotateCcw, Pencil, Trash2 } from "lucide-react";
+import PageHeader from "@/components/ui/PageHeader";
+import { StockBadge } from "@/components/ui/StatusBadge";
+import Button from "@/components/ui/Button";
+import Modal from "@/components/ui/Modal";
+import { discountedPrice, formatDA } from "@/lib/format";
+import {
+  CATEGORIES,
+  AVAILABILITY,
+  CATEGORY_CODES,
+  CATEGORY_ART,
+  PRODUCT_STOCKS,
+} from "@/lib/data";
+import { useStore } from "@/components/store";
+
+const EMPTY_FORM = {
+  name: "",
+  detail: "",
+  category: CATEGORIES[1],
+  price: "",
+  stock: "Disponible",
+  discount: "",
+  maxOrder: "",
+};
+
+export default function AdminProducts() {
+  const {
+    products,
+    updateMaxOrder,
+    addProduct,
+    updateProduct,
+    removeProduct,
+    showToast,
+  } = useStore();
+  const [query, setQuery] = useState("");
+  const [category, setCategory] = useState(CATEGORIES[0]);
+  const [availability, setAvailability] = useState(AVAILABILITY[0]);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editingId, setEditingId] = useState(null);
+  const [form, setForm] = useState(EMPTY_FORM);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+
+  const list = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return products.filter((p) => {
+      const matchesQuery =
+        !q || `${p.name} ${p.detail}`.toLowerCase().includes(q);
+      const matchesCategory =
+        category === CATEGORIES[0] || p.category === category;
+      const matchesAvailability =
+        availability === AVAILABILITY[0] || p.stock === availability;
+      return matchesQuery && matchesCategory && matchesAvailability;
+    });
+  }, [products, query, category, availability]);
+
+  const reset = () => {
+    setQuery("");
+    setCategory(CATEGORIES[0]);
+    setAvailability(AVAILABILITY[0]);
+  };
+
+  const update = (key) => (e) =>
+    setForm((f) => ({ ...f, [key]: e.target.value }));
+
+  const openCreate = () => {
+    setForm(EMPTY_FORM);
+    setEditingId(null);
+    setModalOpen(true);
+  };
+
+  const openEdit = (p) => {
+    setForm({
+      name: p.name,
+      detail: p.detail,
+      category: p.category,
+      price: String(p.price),
+      stock: p.stock,
+      discount: p.discount ? String(p.discount) : "",
+      maxOrder: p.maxOrder ? String(p.maxOrder) : "",
+    });
+    setEditingId(p.id);
+    setModalOpen(true);
+  };
+
+  const canSave = form.name.trim().length > 0 && Number(form.price) > 0;
+
+  const save = () => {
+    if (!canSave) return;
+    const discountPct = Math.min(
+      100,
+      Math.max(0, Number.parseInt(form.discount, 10) || 0)
+    );
+    const payload = {
+      name: form.name.trim(),
+      detail: form.detail.trim(),
+      category: form.category,
+      price: Number(form.price),
+      stock: form.stock,
+      discount: discountPct > 0 ? discountPct : undefined,
+      maxOrder:
+        form.stock === "Stock limité"
+          ? Math.max(1, Number.parseInt(form.maxOrder, 10) || 1)
+          : undefined,
+    };
+    if (editingId) {
+      updateProduct(editingId, payload);
+      showToast(`${payload.name} mis à jour`);
+    } else {
+      addProduct({ ...payload, art: CATEGORY_ART[payload.category] || "art-blue" });
+      showToast(`${payload.name} ajouté au catalogue`);
+    }
+    setModalOpen(false);
+  };
+
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+    const name = deleteTarget.name;
+    removeProduct(deleteTarget.id);
+    setDeleteTarget(null);
+    showToast(`${name} supprimé du catalogue`);
+  };
+
+  return (
+    <>
+      <PageHeader
+        eyebrow="Catalogue fournisseur"
+        title="Produits"
+        description="Gérez les références, les prix et la disponibilité du catalogue Rompharm."
+        action={
+          <Button variant="primary" onClick={openCreate}>
+            <Plus size={15} />
+            Nouveau produit
+          </Button>
+        }
+      />
+
+      <div className="toolbar">
+        <div className="search-wrap">
+          <Search size={16} />
+          <input
+            className="search-input"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Rechercher un produit, un code..."
+          />
+        </div>
+        <select
+          className="select-control"
+          value={category}
+          onChange={(e) => setCategory(e.target.value)}
+        >
+          {CATEGORIES.map((c) => (
+            <option key={c}>{c}</option>
+          ))}
+        </select>
+        <select
+          className="select-control"
+          value={availability}
+          onChange={(e) => setAvailability(e.target.value)}
+        >
+          {AVAILABILITY.map((a) => (
+            <option key={a}>{a}</option>
+          ))}
+        </select>
+        <button className="button button-secondary" onClick={reset}>
+          <RotateCcw size={15} />
+          Réinitialiser
+        </button>
+      </div>
+
+      <div className="surface table-surface">
+        <table className="data-table">
+          <thead>
+            <tr>
+              <th>Produit</th>
+              <th>Cat.</th>
+              <th>Prix</th>
+              <th>Disponibilité</th>
+              <th>Qté max / client</th>
+              <th style={{ textAlign: "right" }}>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {list.map((p) => {
+              const cat = CATEGORY_CODES[p.category];
+              return (
+                <tr key={p.id}>
+                  <td data-label="Produit">
+                    <strong>{p.name}</strong>
+                  </td>
+                  <td data-label="Catégorie">
+                    <span
+                      className={`cat-code ${cat ? cat.cls : ""}`}
+                      title={p.category}
+                    >
+                      {cat ? cat.code : p.category}
+                    </span>
+                  </td>
+                  <td data-label="Prix">
+                    <strong className="mono" style={{ color: "#b45309", fontSize: 12 }}>
+                      {p.discount ? (
+                        <>
+                          {formatDA(discountedPrice(p))}{" "}
+                          <s style={{ fontSize: 10, fontWeight: 400, color: "hsl(var(--muted-foreground))" }}>
+                            {formatDA(p.price)}
+                          </s>
+                        </>
+                      ) : (
+                        formatDA(p.price)
+                      )}
+                    </strong>
+                    {p.discount ? (
+                      <span
+                        className="mono"
+                        style={{ display: "block", fontSize: 9, fontWeight: 700, color: "#256b4f", marginTop: 2 }}
+                      >
+                        Remise -{p.discount}%
+                      </span>
+                    ) : null}
+                  </td>
+                  <td data-label="Disponibilité">
+                    <StockBadge stock={p.stock} />
+                  </td>
+                  <td data-label="Qté max / client">
+                    {p.stock === "Stock limité" ? (
+                      <input
+                        type="number"
+                        className="text-input"
+                        style={{ width: 76, height: 34 }}
+                        min={1}
+                        value={p.maxOrder}
+                        title="Quantité maximale commandable par client pour ce produit"
+                        onChange={(e) => updateMaxOrder(p.id, e.target.value)}
+                      />
+                    ) : (
+                      <span style={{ color: "hsl(var(--muted-foreground))" }}>
+                        —
+                      </span>
+                    )}
+                  </td>
+                  <td data-label="Action" style={{ textAlign: "right" }}>
+                    <div style={{ display: "inline-flex", gap: 8 }}>
+                      <Button
+                        variant="secondary"
+                        onClick={() => openEdit(p)}
+                        style={{ display: "inline-flex" }}
+                      >
+                        Modifier
+                        <Pencil size={13} />
+                      </Button>
+                      <Button
+                        variant="danger"
+                        onClick={() => setDeleteTarget(p)}
+                        style={{ display: "inline-flex" }}
+                      >
+                        <Trash2 size={13} />
+                      </Button>
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      <Modal
+        open={modalOpen}
+        onClose={() => setModalOpen(false)}
+        title={editingId ? "Modifier le produit" : "Nouveau produit"}
+      >
+        <div className="form-grid">
+          <div className="field full">
+            <label htmlFor="pr-name">Désignation</label>
+            <input
+              id="pr-name"
+              className="text-input"
+              value={form.name}
+              onChange={update("name")}
+              placeholder="Ex : Doliprane 1000 mg"
+            />
+          </div>
+          <div className="field full">
+            <label htmlFor="pr-detail">Description</label>
+            <input
+              id="pr-detail"
+              className="text-input"
+              value={form.detail}
+              onChange={update("detail")}
+              placeholder="Ex : Boîte de 8 comprimés"
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="pr-category">Catégorie</label>
+            <select
+              id="pr-category"
+              className="select-control"
+              value={form.category}
+              onChange={update("category")}
+            >
+              {CATEGORIES.slice(1).map((c) => (
+                <option key={c}>{c}</option>
+              ))}
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor="pr-price">Prix (DA)</label>
+            <input
+              id="pr-price"
+              className="text-input"
+              type="number"
+              min={1}
+              value={form.price}
+              onChange={update("price")}
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="pr-stock">Disponibilité</label>
+            <select
+              id="pr-stock"
+              className="select-control"
+              value={form.stock}
+              onChange={update("stock")}
+            >
+              {PRODUCT_STOCKS.map((s) => (
+                <option key={s}>{s}</option>
+              ))}
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor="pr-discount">Remise (%)</label>
+            <input
+              id="pr-discount"
+              className="text-input"
+              type="number"
+              min={0}
+              max={100}
+              value={form.discount}
+              onChange={update("discount")}
+              placeholder="0"
+            />
+          </div>
+          {form.stock === "Stock limité" && (
+            <div className="field full">
+              <label htmlFor="pr-max">Quantité maximale par client</label>
+              <input
+                id="pr-max"
+                className="text-input"
+                type="number"
+                min={1}
+                value={form.maxOrder}
+                onChange={update("maxOrder")}
+              />
+            </div>
+          )}
+        </div>
+        <div style={{ display: "flex", justifyContent: "flex-end", gap: 9, marginTop: 18 }}>
+          <Button variant="secondary" onClick={() => setModalOpen(false)}>
+            Annuler
+          </Button>
+          <Button onClick={save} disabled={!canSave}>
+            Enregistrer
+          </Button>
+        </div>
+      </Modal>
+
+      <Modal
+        open={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        title="Supprimer le produit"
+      >
+        <p style={{ margin: 0, color: "hsl(var(--muted-foreground))", fontSize: 13, lineHeight: 1.6 }}>
+          Voulez-vous vraiment supprimer{" "}
+          <strong style={{ color: "hsl(var(--foreground))" }}>
+            {deleteTarget?.name}
+          </strong>{" "}
+          du catalogue ? Cette action est irréversible.
+        </p>
+        <div style={{ display: "flex", justifyContent: "flex-end", gap: 9, marginTop: 18 }}>
+          <Button variant="secondary" onClick={() => setDeleteTarget(null)}>
+            Annuler
+          </Button>
+          <Button variant="danger" onClick={confirmDelete}>
+            <Trash2 size={13} />
+            Supprimer
+          </Button>
+        </div>
+      </Modal>
+    </>
+  );
+}
