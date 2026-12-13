@@ -24,7 +24,7 @@ const plexMono = IBM_Plex_Mono({
 export const metadata = {
   title: "Rompharm",
   description:
-    "Rompharm — plateforme de commande en ligne pour les pharmacies et parapharmacies partenaires. Votre stock, sans détour.",
+    "Rompharm — la parapharmacie de votre officine, en ligne. Le soin, sans détour.",
 };
 
 export default function RootLayout({ children }) {
