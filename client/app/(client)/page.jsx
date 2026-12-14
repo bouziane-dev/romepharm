@@ -56,7 +56,7 @@ export default function CatalogPage() {
       <PageHeader
         eyebrow={`Bonjour ${currentUser?.shortName || currentUser?.name || ""}`}
         title="Le soin, sans détour."
-        description="Parcourez le catalogue Rompharm, vérifiez les disponibilités et préparez votre prochaine livraison en quelques clics."
+        description="Parcourez le catalogue Romepharm, vérifiez les disponibilités et préparez votre prochaine livraison en quelques clics."
         action={
           <Link
             href="/cart"

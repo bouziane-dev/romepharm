@@ -54,7 +54,7 @@ export default function AdminShell({ children }) {
 
   let adminName = "Admin";
   try {
-    const raw = window.localStorage.getItem("rompharm-session");
+    const raw = window.localStorage.getItem("romepharm-session");
     if (raw) {
       const parsed = JSON.parse(raw);
       if (parsed && parsed.name) adminName = parsed.name;
@@ -89,7 +89,7 @@ export default function AdminShell({ children }) {
             <div className="client-chip">
               <div className="avatar">RP</div>
               <div>
-                <strong>Rompharm</strong>
+                <strong>Romepharm</strong>
                 <span>Service fournisseur</span>
               </div>
             </div>

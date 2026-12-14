@@ -17,9 +17,9 @@ import api from "@/lib/api";
 const StoreContext = createContext(null);
 
 const KEYS = {
-  cart: "rompharm-cart",
-  token: "rompharm-token",
-  session: "rompharm-session",
+  cart: "romepharm-cart",
+  token: "romepharm-token",
+  session: "romepharm-session",
 };
 
 const readStorage = (key, fallback) => {
@@ -74,7 +74,7 @@ export function StoreProvider({ children }) {
   const [products, setProducts] = useState([]);
   const [siteSettings, setSiteSettings] = useState({
     phone: "021 55 72 44",
-    email: "contact@rompharm.dz",
+    email: "contact@romepharm.dz",
     address: "Zone industrielle, Bab Ezzouar, Alger",
     hours: "Dim – Jeu : 08:00 – 17:00",
     supportHours: "Réponse sous 2 heures",

@@ -1,6 +1,6 @@
-# Rompharm — client
+# Romepharm — client
 
-Next.js 14 (App Router) storefront and admin back office for the Rompharm B2B
+Next.js 14 (App Router) storefront and admin back office for the Romepharm B2B
 parapharmacy ordering platform.
 
 ## Run
@@ -13,7 +13,7 @@ npm run dev                  # http://localhost:3000
 
 The Express API lives in `../server`. Admin login is reached from `/login` by
 clicking the logo three times, then the "Espace fournisseur (admin)" link
-(bootstrap account: `romadmin` / `rompharm31admin`).
+(bootstrap account: `romadmin` / `romepharm31admin`).
 
 ## Layout
 

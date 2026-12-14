@@ -3,13 +3,13 @@ require("dotenv").config();
 const mongoose = require("mongoose");
 const User = require("./models/User");
 
-const MONGO_URI = process.env.MONGO_URI || "mongodb://localhost:27017/rompharm";
+const MONGO_URI = process.env.MONGO_URI || "mongodb://localhost:27017/romepharm";
 
 const ADMIN_DEFAULT = {
   name: "romadmin",
-  password: "rompharm31admin",
+  password: "romepharm31admin",
   role: "admin",
-  pharmacyName: "Rompharm Service",
+  pharmacyName: "Romepharm Service",
   phone: "021 55 72 44",
   address: "Zone industrielle, Bab Ezzouar, Alger",
   zone: "Bab Ezzouar",
@@ -31,7 +31,7 @@ const createAdmin = async () => {
     }
 
     console.log("\nCompte administrateur:");
-    console.log("  Admin  -> romadmin / rompharm31admin");
+    console.log("  Admin  -> romadmin / romepharm31admin");
     console.log("\n⚠ Ce script ne supprime aucune donnée existante. Utilisez-le uniquement");
     console.log("  pour garantir la présence du compte administrateur sur une base réelle.");
 

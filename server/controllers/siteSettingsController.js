@@ -2,7 +2,7 @@ const SiteSettings = require("../models/SiteSettings");
 
 const DEFAULT_SETTINGS = {
   phone: "021 63 48 19",
-  email: "contact@rompharm.dz",
+  email: "contact@romepharm.dz",
   address: "Zone industrielle, Rouiba",
   hours: "Dim – Jeu : 08:00 – 17:00",
   supportHours: "Réponse sous 2 heures",

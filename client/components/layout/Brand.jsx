@@ -6,7 +6,7 @@ export default function Brand({ href = "/" }) {
     <Link href={href} className="brand" data-testid="link-brand">
       <BrandMark />
       <div className="brand-copy">
-        <div className="brand-name">Rompharm</div>
+        <div className="brand-name">Romepharm</div>
         <div className="brand-sub">Parapharmacie</div>
       </div>
     </Link>

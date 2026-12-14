@@ -28,7 +28,7 @@ const allowedOrigins = (process.env.CLIENT_URL || "http://localhost:3000")
   .map((s) => s.trim())
   .filter(Boolean);
 if (isProduction) {
-  allowedOrigins.push("https://rompharm.vercel.app");
+  allowedOrigins.push("https://romepharm.vercel.app");
 }
 
 const app = express();
@@ -110,7 +110,7 @@ app.use("/api/clients", clientRoutes);
 app.use("/api/stats", statsRoutes);
 
 app.get("/", (_req, res) => {
-  res.json({ message: "Rompharm API" });
+  res.json({ message: "Romepharm API" });
 });
 
 app.use(errorHandler);

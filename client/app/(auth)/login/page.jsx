@@ -110,7 +110,7 @@ export default function LoginPage() {
           >
             <BrandMark />
             <div className="brand-copy">
-              <div className="brand-name">Rompharm</div>
+              <div className="brand-name">Romepharm</div>
               <div className="brand-sub">Parapharmacie</div>
             </div>
           </Link>

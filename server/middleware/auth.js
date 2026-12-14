@@ -13,7 +13,7 @@ if (!JWT_SECRET) {
     "[auth] JWT_SECRET non défini — utilisation du secret de développement. " +
       "Définissez JWT_SECRET avant le déploiement."
   );
-  JWT_SECRET = "rompharm-dev-secret";
+  JWT_SECRET = "romepharm-dev-secret";
 }
 
 const extractToken = (req) => {
@@ -24,7 +24,7 @@ const extractToken = (req) => {
   // read-only methods. State-changing requests must present the Bearer header.
   const method = (req.method || "").toUpperCase();
   if (["GET", "HEAD", "OPTIONS"].includes(method)) {
-    if (req.cookies && req.cookies.rompharm_token) return req.cookies.rompharm_token;
+    if (req.cookies && req.cookies.romepharm_token) return req.cookies.romepharm_token;
   }
   return null;
 };
@@ -66,7 +66,7 @@ const adminOnly = (req, res, next) => {
   next();
 };
 
-const COOKIE_NAME = "rompharm_token";
+const COOKIE_NAME = "romepharm_token";
 
 const authCookieOptions = () => ({
   httpOnly: true,

@@ -1,4 +1,4 @@
-# Rompharm
+# Romepharm
 
 B2B ordering platform for partner pharmacies and parapharmacies.
 
@@ -16,7 +16,7 @@ and a leaf brand mark.
 cd server
 cp .env.example .env   # set MONGO_URI, JWT_SECRET, CLIENT_URL
 npm install
-npm run create-admin   # creates romadmin / rompharm31admin if missing
+npm run create-admin   # creates romadmin / romepharm31admin if missing
 npm run dev            # http://localhost:5000
 
 # Client
@@ -28,6 +28,6 @@ npm run dev                  # http://localhost:3000
 
 Admin login is reached from `/login` by clicking the logo three times, then
 the "Espace fournisseur (admin)" link. The bootstrap admin account is
-`romadmin` / `rompharm31admin`.
+`romadmin` / `romepharm31admin`.
 
 See `PROJECT_MAP.md` for the full architecture, routes, data flow and guards.

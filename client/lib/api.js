@@ -3,8 +3,8 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL || "";
 const getToken = () => {
   try {
     const raw =
-      window.localStorage.getItem("rompharm-token") ||
-      window.sessionStorage.getItem("rompharm-token");
+      window.localStorage.getItem("romepharm-token") ||
+      window.sessionStorage.getItem("romepharm-token");
     return raw ? JSON.parse(raw) : null;
   } catch {
     return null;

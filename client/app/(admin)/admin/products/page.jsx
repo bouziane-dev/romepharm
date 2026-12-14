@@ -128,7 +128,7 @@ export default function AdminProducts() {
       <PageHeader
         eyebrow="Catalogue fournisseur"
         title="Produits"
-        description="Gérez les références, les prix et la disponibilité du catalogue Rompharm."
+        description="Gérez les références, les prix et la disponibilité du catalogue Romepharm."
         action={
           <Button variant="primary" onClick={openCreate}>
             <Plus size={15} />

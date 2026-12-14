@@ -25,7 +25,7 @@ export async function middleware(req) {
   // API still enforces authorization on every request.
   if (pathname.startsWith("/admin")) {
     if (!process.env.JWT_SECRET) return NextResponse.next();
-    const token = req.cookies.get("rompharm_token")?.value;
+    const token = req.cookies.get("romepharm_token")?.value;
     if (!token) return toLogin(req);
     const payload = await verifyToken(token);
     if (!payload || payload.role !== "admin") return toLogin(req);
@@ -35,7 +35,7 @@ export async function middleware(req) {
   // Logged-in users don't need the login page; send them to their dashboard.
   if (pathname === "/login") {
     if (!process.env.JWT_SECRET) return NextResponse.next();
-    const token = req.cookies.get("rompharm_token")?.value;
+    const token = req.cookies.get("romepharm_token")?.value;
     if (token) {
       const payload = await verifyToken(token);
       if (payload) {

@@ -1,6 +1,6 @@
 # PROJECT_MAP
 
-Rompharm — B2B parapharmacy supplier ordering demo.
+Romepharm — B2B parapharmacy supplier ordering demo.
 
 ## Architecture
 
@@ -65,7 +65,7 @@ The only helper is a non-destructive admin bootstrap that guarantees the admin a
 ```bash
 cd server
 cp .env.example .env   # configure MONGO_URI, JWT_SECRET, etc.
-npm run create-admin   # creates romadmin/rompharm31admin if it doesn't already exist
+npm run create-admin   # creates romadmin/romepharm31admin if it doesn't already exist
 npm run dev            # start with nodemon (port 5000)
 ```
 
@@ -85,7 +85,7 @@ npm run dev            # start with nodemon (port 5000)
 
 ### Data & State Flow
 
-- `client/lib/api.js` — HTTP client utility. Attaches JWT Bearer token from localStorage or sessionStorage (`rompharm-token`). All API calls go through this module.
+- `client/lib/api.js` — HTTP client utility. Attaches JWT Bearer token from localStorage or sessionStorage (`romepharm-token`). All API calls go through this module.
 - `client/components/store.jsx` — `StoreProvider` context. **DB-only**: on mount, reads a stored JWT token and fetches all data from the API; if there is no token (or the token/session is invalid) it calls `logout()`. There is no mock/localStorage fallback for data — the app renders only real records from the API. Cart always stays in localStorage. Exposes the same interface: cart actions, `placeOrder`, `confirmOrder`, product management, `updateSiteSettings(patch)`, `addUser(data)` (accepts a full user object with login + pharmacy fields), `updateUser(id, patch)`, `removeUser(id)`, `login(name, password, remember)` (returns the user on success) plus `currentUser` (JWT-authenticated user object), `apiAvailable`, `hydrated` and `sessionChecked` (true once the stored-token session check completes, so guards can reliably detect "no session" without flashing).
 - `client/lib/data.js` — contains only UI constants (categories, availability, sorts, stock labels/classes, category codes/art); no mock data.
 - Route groups:
@@ -100,7 +100,7 @@ npm run dev            # start with nodemon (port 5000)
   - `client/components/admin/AdminGuard.jsx` wraps `(admin)/` and redirects non-admin / absent users to `/login`.
 - Users log in with credentials issued by the pharmacy owner (admin) on `/login` (`POST /api/auth/login`). On success the client goes to its dashboard (`/`).
 - Admins keep the admin login page hidden: on `/login`, clicking the logo **three times in a row** (within a 1.5 s window) reveals the "Espace fournisseur (admin)" link → `/admin-login`. That page has the flipped layout (form left, branding right) and, on successful admin login, sends the user to `/admin`. `/admin-login` is public (always shows the password form) and is NOT gated by middleware.
-- `client/middleware.js` (server-side) enforces this too when `JWT_SECRET` is shared with the server: `/admin/:path*` requires an admin `rompharm_token` cookie (else redirect to `/login`); a logged-in user visiting `/login` is redirected to their dashboard — admins to `/admin`, clients to `/`. Note: the middleware passes through when `JWT_SECRET` is unset (documented dev behavior); the client-side guards still enforce the flow in that case.
+- `client/middleware.js` (server-side) enforces this too when `JWT_SECRET` is shared with the server: `/admin/:path*` requires an admin `romepharm_token` cookie (else redirect to `/login`); a logged-in user visiting `/login` is redirected to their dashboard — admins to `/admin`, clients to `/`. Note: the middleware passes through when `JWT_SECRET` is unset (documented dev behavior); the client-side guards still enforce the flow in that case.
 
 ### Notifications (per-user)
 
@@ -128,7 +128,7 @@ npm run dev            # start with nodemon (port 5000)
 - **Delivery is no longer free.** Checkout offers "Livraison à l'officine" / "Ramassage au dépôt", both priced "À confirmer".
 - **Admin confirmation flow** — `/admin/orders` reads live orders: each row links to `/admin/orders/[id]` (full admin detail page). Pending rows show delivery-price input + "Confirmer" → `confirmOrder` → status "Confirmée" + `deliveryPrice`. When API is available, this persists to MongoDB and creates a notification.
 - Order objects may carry `deliveryPrice`; buyer order detail and invoice add it when present, otherwise show "À confirmer".
-- **Invoice** — `/orders/[id]/facture` renders a printable invoice (brand header "Rompharm", supplier/client blocks, lines with discounted unit prices, subtotal + delivery + TTC). Print via `window.print()` with `@media print` CSS. No payment terms on the invoice footer.
+- **Invoice** — `/orders/[id]/facture` renders a printable invoice (brand header "Romepharm", supplier/client blocks, lines with discounted unit prices, subtotal + delivery + TTC). Print via `window.print()` with `@media print` CSS. No payment terms on the invoice footer.
 - Order ids are purely numeric prefixed with `#` (e.g. `#5201`). Product codes are also numeric (`0001`, …). Dynamic order pages resolve ids via `decodeURIComponent(params.id)`.
 
 ### Site Settings (added 2026-08)
@@ -142,7 +142,7 @@ npm run dev            # start with nodemon (port 5000)
 - Creation modal collects the login credentials first (username + password), then the pharmacy coordinates (raison sociale, téléphone, zone, adresse) and a role.
 - The **status is hidden from the main table** and shown only on the per-account detail page `/admin/clients/[id]`.
 - Detail page (`/admin/clients/[id]`) shows the full profile, an editable status toggle (Actif/Suspendu/En attente), order history, and a password panel: revealing a password requires a **double confirmation**, and a new password can be set.
-- Accounts live in the `User` MongoDB collection. The `User` model carries the pharmacy profile fields; passwords are bcrypt-hashed server-side (stripped from JSON). The admin bootstrap provides the single admin account `romadmin`/`rompharm31admin`; client accounts are created by the admin via `/admin/clients`.
+- Accounts live in the `User` MongoDB collection. The `User` model carries the pharmacy profile fields; passwords are bcrypt-hashed server-side (stripped from JSON). The admin bootstrap provides the single admin account `romadmin`/`romepharm31admin`; client accounts are created by the admin via `/admin/clients`.
 - The login page (`/login`) authenticates against the API (`POST /api/auth/login`) only — there is no local fallback.
 
 ### Profile Page
@@ -154,7 +154,7 @@ npm run dev            # start with nodemon (port 5000)
 
 - The monthly allowed credit ("encours autorisé") was removed from the buyer side. Admin clients page still tracks per-pharmacy `encours`.
 
-### Design System (Rompharm identity)
+### Design System (Romepharm identity)
 
 - Palette: deep forest sidebar (`--sidebar`), emerald primary, warm gold accent,
   ivory background. All tokens live in `client/app/globals.css`.
