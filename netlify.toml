@@ -1,0 +1,12 @@
+# The deployable site is the Next.js app in client/.
+# server/ is a separate Express API and is not built here.
+[build]
+  base = "client"
+  # Install from the lockfile first: some build environments run this command
+  # without a separate dependency-install step, so `next` would be missing.
+  command = "npm ci --no-audit --no-fund && npm run build"
+  publish = ".next"
+
+[build.environment]
+  # Next.js 14 requires Node >= 18.17; pin an LTS release it is known to work on.
+  NODE_VERSION = "22"
