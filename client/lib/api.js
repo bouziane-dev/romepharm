@@ -1,4 +1,12 @@
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "";
+// Accept the API address with or without a scheme (e.g. "api.example.com"),
+// defaulting to https so the browser doesn't treat it as a relative path.
+const normalizeApiUrl = (value) => {
+  const url = (value || "").trim().replace(/\/+$/, "");
+  if (!url) return "";
+  return /^https?:\/\//i.test(url) ? url : `https://${url}`;
+};
+
+const API_URL = normalizeApiUrl(process.env.NEXT_PUBLIC_API_URL);
 
 const getToken = () => {
   try {
