@@ -1,7 +1,7 @@
 "use client";
 
 import { Minus, Plus, Pill, Droplets, Baby, HeartPulse, Trash2 } from "lucide-react";
-import { discountedPrice, formatDA } from "@/lib/format";
+import { discountedPrice, effectiveDiscount, formatDA } from "@/lib/format";
 import { useStore } from "@/components/store";
 
 const CATEGORY_ICON = {
@@ -27,7 +27,7 @@ export default function CartItemRow({ item }) {
         </div>
       </div>
       <span className="cart-price">
-        {item.discount ? (
+        {effectiveDiscount(item) ? (
           <>
             {formatDA(discountedPrice(item))}{" "}
             <s style={{ fontSize: 9, fontWeight: 400, color: "hsl(var(--muted-foreground))" }}>

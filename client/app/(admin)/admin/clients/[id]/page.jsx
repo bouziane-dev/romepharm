@@ -3,23 +3,25 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ChevronLeft, KeyRound, ShieldAlert } from "lucide-react";
+import { ChevronLeft, KeyRound, ShieldAlert, Tag, Trash2 } from "lucide-react";
 import { useStore } from "@/components/store";
 import { ClientStatusBadge } from "@/components/ui/StatusBadge";
 import Button from "@/components/ui/Button";
 import Modal from "@/components/ui/Modal";
-import { formatDA, formatShortDate } from "@/lib/format";
+import { discountedPrice, formatDA, formatShortDate } from "@/lib/format";
 
 const STATUSES = ["Actif", "Suspendu", "En attente"];
 
 export default function AdminClientDetail() {
   const params = useParams();
   const id = params?.id;
-  const { users, updateUser, orders, showToast } = useStore();
+  const { users, updateUser, orders, products, showToast } = useStore();
   const [revealOpen, setRevealOpen] = useState(false);
   const [confirmStep, setConfirmStep] = useState(0);
   const [revealed, setRevealed] = useState(false);
   const [newPassword, setNewPassword] = useState("");
+  const [selectedProductId, setSelectedProductId] = useState("");
+  const [discountInput, setDiscountInput] = useState("");
 
   const user = useMemo(
     () => users.find((u) => u.id === id) || null,
@@ -60,10 +62,47 @@ export default function AdminClientDetail() {
   const displayName = user.name || user.username || "Client";
   const username = user.name || user.username || "";
   const totals = clientOrders.reduce((s, o) => s + (Number(o.total) || 0), 0);
+  const productDiscounts = Array.isArray(user.productDiscounts)
+    ? user.productDiscounts.map((d) => ({
+        product: String(d.product),
+        discount: Number(d.discount) || 0,
+      }))
+    : [];
 
   const changeStatus = async (status) => {
     await updateUser(user.id, { status });
     showToast(`Statut mis à jour : ${status}`);
+  };
+
+  const saveProductDiscount = async () => {
+    const productId = String(selectedProductId || "");
+    const pct = Number(discountInput);
+    if (!productId) {
+      showToast("Sélectionnez un produit");
+      return;
+    }
+    if (!Number.isInteger(pct) || pct < 0 || pct > 99) {
+      showToast("La remise doit être un entier entre 0 et 99 %");
+      return;
+    }
+    const next = [
+      ...productDiscounts.filter((d) => d.product !== productId),
+      { product: productId, discount: pct },
+    ];
+    await updateUser(user.id, { productDiscounts: next });
+    setSelectedProductId("");
+    setDiscountInput("");
+    showToast(
+      pct === 0
+        ? "Remise client retirée (0 % appliqué)"
+        : `Remise personnalisée enregistrée : -${pct} %`
+    );
+  };
+
+  const removeProductDiscount = async (productId) => {
+    const next = productDiscounts.filter((d) => d.product !== productId);
+    await updateUser(user.id, { productDiscounts: next });
+    showToast("Remise personnalisée supprimée");
   };
 
   const handleReveal = () => setRevealed(true);
@@ -179,6 +218,109 @@ export default function AdminClientDetail() {
             </div>
           </div>
         </div>
+      </div>
+
+      <div className="surface" style={{ padding: 22, marginBottom: 18 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 9, marginBottom: 4 }}>
+          <Tag size={16} color="#256b4f" />
+          <h3 style={{ margin: 0, fontSize: 14 }}>Remises personnalisées</h3>
+        </div>
+        <p style={{ margin: "0 0 16px", fontSize: 12, color: "hsl(var(--muted-foreground))" }}>
+          Remise appliquée à ce client uniquement. Elle remplace la remise catalogue du produit (0 % = aucune remise pour ce client).
+        </p>
+
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+          <select
+            className="text-input"
+            style={{ flex: "1 1 220px" }}
+            value={selectedProductId}
+            onChange={(e) => setSelectedProductId(e.target.value)}
+            data-testid="select-discount-product"
+          >
+            <option value="">Choisir un produit...</option>
+            {products.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name} ({formatDA(p.price)} · catalogue -{Number(p.discount) || 0} %)
+              </option>
+            ))}
+          </select>
+          <input
+            className="text-input"
+            style={{ width: 110 }}
+            type="number"
+            min="0"
+            max="99"
+            step="1"
+            value={discountInput}
+            onChange={(e) => setDiscountInput(e.target.value)}
+            placeholder="%"
+            aria-label="Remise personnalisée"
+            data-testid="input-discount-pct"
+          />
+          <Button onClick={saveProductDiscount} data-testid="button-save-discount">
+            Enregistrer
+          </Button>
+        </div>
+
+        <div className="menu-sep" style={{ margin: "16px 0" }} />
+        {productDiscounts.length === 0 ? (
+          <p style={{ margin: 0, fontSize: 12, color: "hsl(var(--muted-foreground))" }}>
+            Aucune remise personnalisée : ce client utilise les remises du catalogue.
+          </p>
+        ) : (
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>Produit</th>
+                <th>Catalogue</th>
+                <th>Pour ce client</th>
+                <th>Prix client</th>
+                <th style={{ textAlign: "right" }}>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {productDiscounts.map((d) => {
+                const product = products.find((p) => p.id === d.product);
+                const effective = product
+                  ? { ...product, effectiveDiscount: d.discount }
+                  : null;
+                return (
+                  <tr key={d.product}>
+                    <td data-label="Produit">
+                      <strong style={{ fontSize: 12 }}>{product?.name || "Produit supprimé"}</strong>
+                    </td>
+                    <td data-label="Catalogue">
+                      <span className="mono" style={{ fontSize: 12 }}>
+                        -{Number(product?.discount) || 0} %
+                      </span>
+                    </td>
+                    <td data-label="Pour ce client">
+                      <strong className="mono" style={{ fontSize: 12, color: "#256b4f" }}>
+                        -{d.discount} %
+                      </strong>
+                    </td>
+                    <td data-label="Prix client">
+                      <strong className="mono" style={{ fontSize: 12 }}>
+                        {effective ? formatDA(discountedPrice(effective)) : "—"}
+                      </strong>
+                    </td>
+                    <td data-label="Action" style={{ textAlign: "right" }}>
+                      <button
+                        className="remove-button"
+                        onClick={() => removeProductDiscount(d.product)}
+                        aria-label={`Retirer la remise sur ${product?.name || d.product}`}
+                        title="Supprimer la remise personnalisée"
+                        data-testid={`button-remove-discount-${d.product}`}
+                      >
+                        <Trash2 size={15} />
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        )}
       </div>
 
       <div className="surface table-surface">

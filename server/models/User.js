@@ -58,6 +58,24 @@ const userSchema = new mongoose.Schema(
       type: Number,
       default: 0,
     },
+    productDiscounts: {
+      type: [
+        {
+          product: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "Product",
+            required: true,
+          },
+          discount: {
+            type: Number,
+            min: 0,
+            max: 99,
+            required: true,
+          },
+        },
+      ],
+      default: [],
+    },
   },
   {
     timestamps: true,

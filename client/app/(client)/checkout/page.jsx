@@ -28,7 +28,7 @@ const CATEGORY_ICON = {
 import { useStore } from "@/components/store";
 import PageHeader from "@/components/ui/PageHeader";
 import EmptyState from "@/components/ui/EmptyState";
-import { discountedPrice, formatDA } from "@/lib/format";
+import { discountedPrice, effectiveDiscount, formatDA } from "@/lib/format";
 
 const DELIVERY_OPTIONS = [
   {
@@ -215,7 +215,7 @@ export default function CheckoutPage() {
                     </div>
                   </div>
                   <span className="cart-price">
-                    {item.discount ? (
+                    {effectiveDiscount(item) ? (
                       <>
                         {formatDA(discountedPrice(item))}{" "}
                         <s style={{ fontSize: 9, fontWeight: 400, color: "hsl(var(--muted-foreground))" }}>

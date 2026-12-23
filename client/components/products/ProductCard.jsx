@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Minus, Plus, ShoppingCart, Pill, Droplets, Baby, HeartPulse } from "lucide-react";
-import { discountedPrice, formatDA } from "@/lib/format";
+import { discountedPrice, effectiveDiscount, formatDA } from "@/lib/format";
 import { STOCK_CLASS } from "@/lib/data";
 
 const CATEGORY_ICON = {
@@ -48,14 +48,14 @@ export default function ProductCard({ product, onAdd, index = 0, loading }) {
       <p className="product-sub">{product.detail}</p>
       <div className="product-footer">
         <div className="product-footer-top">
-          {product.discount ? (
+          {effectiveDiscount(product) ? (
             <div style={{ display: "flex", alignItems: "baseline", gap: 6 }}>
               <span className="price">{formatDA(discountedPrice(product))}</span>
               <s style={{ fontSize: 10, color: "hsl(var(--muted-foreground))" }}>
                 {formatDA(product.price)}
               </s>
               <span style={{ fontSize: 9, fontWeight: 800, color: "#256b4f" }}>
-                -{product.discount}%
+                -{effectiveDiscount(product)}%
               </span>
             </div>
           ) : (

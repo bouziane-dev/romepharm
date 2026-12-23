@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Minus, Plus, ShoppingCart } from "lucide-react";
-import { discountedPrice, formatDA } from "@/lib/format";
+import { discountedPrice, effectiveDiscount, formatDA } from "@/lib/format";
 import { STOCK_CLASS } from "@/lib/data";
 
 export default function ProductTable({ products, onAdd }) {
@@ -37,7 +37,7 @@ function ProductRow({ product, onAdd }) {
       </td>
       <td data-label="Prix">
         <strong className="mono" style={{ color: "#b45309" }}>
-          {product.discount ? (
+          {effectiveDiscount(product) ? (
             <>
               {formatDA(discountedPrice(product))}{" "}
               <s style={{ fontSize: 10, fontWeight: 400, color: "hsl(var(--muted-foreground))" }}>

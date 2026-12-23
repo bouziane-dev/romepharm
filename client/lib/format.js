@@ -4,10 +4,21 @@ export const formatDA = (value) =>
 export const formatQuantity = (value) =>
   `${Number(value || 0).toLocaleString("fr-FR")}`;
 
+// Per-client override takes precedence over the catalogue discount, including
+// an explicit 0 % override (no discount for that client).
+export const effectiveDiscount = (item) => {
+  if (!item) return 0;
+  const value =
+    item.effectiveDiscount !== undefined && item.effectiveDiscount !== null
+      ? item.effectiveDiscount
+      : item.discount;
+  return Number(value) || 0;
+};
+
 export const discountedPrice = (item) => {
   const base = Number(item && item.price) || 0;
-  const pct = Number(item && item.discount) || 0;
-  return pct > 0 ? Math.round(base - (base * pct) / 100) : base;
+  const pct = effectiveDiscount(item);
+  return pct > 0 && pct < 100 ? Math.round(base - (base * pct) / 100) : base;
 };
 
 export const nowLabel = () => {

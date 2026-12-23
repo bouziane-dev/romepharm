@@ -1,5 +1,27 @@
 const Product = require("../models/Product");
+const User = require("../models/User");
 const { escapeRegExp } = require("../utils/validation");
+
+// Adds effectiveDiscount: the client's personal override for a product when
+// one exists (including 0 %), otherwise the product's catalogue discount.
+// Admins always see the catalogue discount.
+const withEffectiveDiscount = (products, user) => {
+  const list = Array.isArray(products) ? products : [products];
+  const overrides = new Map();
+  if (user && user.role === "client" && Array.isArray(user.productDiscounts)) {
+    for (const d of user.productDiscounts) {
+      overrides.set(String(d.product), Number(d.discount));
+    }
+  }
+  return list.map((product) => {
+    const obj = typeof product.toObject === "function" ? product.toObject() : { ...product };
+    const key = String(obj._id || obj.id);
+    obj.effectiveDiscount = overrides.has(key)
+      ? overrides.get(key)
+      : Number(obj.discount) || 0;
+    return obj;
+  });
+};
 
 exports.getAll = async (req, res, next) => {
   try {
@@ -18,7 +40,11 @@ exports.getAll = async (req, res, next) => {
     }
 
     const products = await Product.find(filter).sort({ createdAt: 1 });
-    res.json(products);
+    const user =
+      req.user.role === "client"
+        ? await User.findById(req.user._id).select("role productDiscounts")
+        : null;
+    res.json(withEffectiveDiscount(products, user));
   } catch (error) {
     next(error);
   }
@@ -30,7 +56,11 @@ exports.getById = async (req, res, next) => {
     if (!product) {
       return res.status(404).json({ message: "Produit introuvable." });
     }
-    res.json(product);
+    const user =
+      req.user.role === "client"
+        ? await User.findById(req.user._id).select("role productDiscounts")
+        : null;
+    res.json(withEffectiveDiscount(product, user)[0]);
   } catch (error) {
     next(error);
   }

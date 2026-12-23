@@ -78,8 +78,14 @@ exports.create = async (req, res, next) => {
     }
 
     const productIds = lines.map((l) => l.id && l.id.toString());
-    const products = await Product.find({ _id: { $in: productIds } });
+    const [products, buyer] = await Promise.all([
+      Product.find({ _id: { $in: productIds } }),
+      User.findById(req.user._id).select("productDiscounts"),
+    ]);
     const productMap = new Map(products.map((p) => [p._id.toString(), p]));
+    const overrides = new Map(
+      (buyer?.productDiscounts || []).map((d) => [String(d.product), Number(d.discount)])
+    );
 
     let total = 0;
     const validLines = lines.map((line) => {
@@ -116,7 +122,8 @@ exports.create = async (req, res, next) => {
         throw Object.assign(new Error("Le prix d'un article est invalide."), { status: 400 });
       }
 
-      const discount = Number(product.discount) || 0;
+      const override = overrides.get(product._id.toString());
+      const discount = override !== undefined ? override : Number(product.discount) || 0;
       const unit = discount > 0 && discount < 100 ? price - (price * discount) / 100 : price;
       total += Math.round(unit * quantityCap);
 

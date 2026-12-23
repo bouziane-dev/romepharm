@@ -1,10 +1,36 @@
+const mongoose = require("mongoose");
 const User = require("../models/User");
+const Product = require("../models/Product");
 const {
   badRequest,
   validateName,
   validatePassword,
   validateEmail,
 } = require("../utils/validation");
+
+// Validates the per-client product discount overrides. Each entry maps one
+// product to a 0-100 % discount that overrides the catalogue discount for this
+// client only. Duplicate product entries keep the last value.
+const parseProductDiscounts = async (value) => {
+  if (!Array.isArray(value)) return null;
+  const map = new Map();
+  for (const entry of value) {
+    if (!entry || !entry.product) return null;
+    const id = String(entry.product);
+    if (!mongoose.Types.ObjectId.isValid(id)) return null;
+    const discount = Number(entry.discount);
+    if (!Number.isFinite(discount) || discount < 0 || discount > 99) return null;
+    map.set(id, discount);
+  }
+  const entries = Array.from(map, ([product, discount]) => ({ product, discount }));
+  if (entries.length) {
+    const found = await Product.countDocuments({
+      _id: { $in: entries.map((e) => e.product) },
+    });
+    if (found !== entries.length) return null;
+  }
+  return entries;
+};
 
 const sanitizeUserInput = (body, { partial = false } = {}) => {
   const out = {};
@@ -77,6 +103,14 @@ exports.create = async (req, res, next) => {
       return res.status(409).json({ message: "Ce nom d'utilisateur est déjà pris." });
     }
 
+    let productDiscounts = [];
+    if (req.body.productDiscounts !== undefined) {
+      productDiscounts = await parseProductDiscounts(req.body.productDiscounts);
+      if (!productDiscounts) {
+        return badRequest(res, "Remises personnalisées invalides (produit ou pourcentage entre 0 et 99 %).");
+      }
+    }
+
     const user = await User.create({
       name: data.name,
       password: data.password,
@@ -87,6 +121,7 @@ exports.create = async (req, res, next) => {
       zone: data.zone || "",
       status: data.status || "Actif",
       encours: data.encours || 0,
+      productDiscounts,
     });
 
     res.status(201).json(user);
@@ -121,6 +156,14 @@ exports.update = async (req, res, next) => {
     const fields = ["name", "role", "status", "pharmacyName", "phone", "address", "zone", "encours"];
     for (const f of fields) {
       if (data[f] !== undefined) user[f] = data[f];
+    }
+
+    if (req.body.productDiscounts !== undefined) {
+      const parsed = await parseProductDiscounts(req.body.productDiscounts);
+      if (!parsed) {
+        return badRequest(res, "Remises personnalisées invalides (produit ou pourcentage entre 0 et 99 %).");
+      }
+      user.productDiscounts = parsed;
     }
 
     if (data.email !== undefined) user.email = data.email;
