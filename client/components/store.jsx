@@ -579,13 +579,12 @@ export function StoreProvider({ children }) {
 
   const addUser = useCallback(
     async (data) => {
-      if (!apiAvailable) return null;
-      try {
-        const created = await api.users.create(data);
-        setUsers((prev) => [...prev, created]);
-        return created;
-      } catch {}
-      return null;
+      if (!apiAvailable) {
+        throw new Error("Session API indisponible. Reconnectez-vous.");
+      }
+      const created = await api.users.create(data);
+      setUsers((prev) => [...prev, created]);
+      return created;
     },
     [apiAvailable]
   );

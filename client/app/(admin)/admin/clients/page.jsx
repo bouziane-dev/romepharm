@@ -65,23 +65,37 @@ export default function AdminClients() {
 
   const handleAdd = async () => {
     const trimmed = form.name.trim();
-    if (!trimmed || !form.password.trim()) return;
-    if (form.password.trim().length < 8) {
+    const password = form.password.trim();
+    if (!trimmed || !password) {
+      showToast("Nom d'utilisateur et mot de passe requis");
+      return;
+    }
+    if (password.length < 8) {
       showToast("Le mot de passe doit contenir au moins 8 caractères");
+      return;
+    }
+    if (password.length > 72) {
+      showToast("Le mot de passe est trop long (72 caractères maximum)");
       return;
     }
     if (users.some((u) => (u.name || u.username) === trimmed)) {
       showToast("Ce nom d'utilisateur existe déjà");
       return;
     }
-    const created = await addUser({ name: trimmed, password: form.password, phone: form.phone, address: form.address, role });
-    if (!created) {
-      showToast("Impossible de créer le compte. Réessayez.");
-      return;
+    try {
+      await addUser({
+        name: trimmed,
+        password,
+        phone: form.phone.trim(),
+        address: form.address.trim(),
+        role,
+      });
+      setForm({ name: "", password: "", phone: "", address: "" });
+      setModalOpen(false);
+      showToast(`Compte "${trimmed}" créé`);
+    } catch (error) {
+      showToast(error?.message || "Impossible de créer le compte. Réessayez.");
     }
-    setForm({ name: "", password: "", phone: "", address: "" });
-    setModalOpen(false);
-    showToast(`Compte "${trimmed}" créé`);
   };
 
   const handleRemove = (id, userName) => {
