@@ -2,8 +2,8 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "rewrites": [
     {
-      "source": "/api/(.*)",
-      "destination": "https://romepharm.vercel.app/api/$1"
+      "source": "/api/:path*",
+      "destination": "https://romepharm-production.up.railway.app/api/:path*"
     }
   ]
 }

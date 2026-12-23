@@ -37,15 +37,40 @@ const writeStorage = (key, value) => {
   } catch {}
 };
 
-const readToken = () => {
+const COOKIE_NAME = "romepharm_token";
+
+const readCookieToken = () => {
   try {
-    return (
-      window.localStorage.getItem(KEYS.token) ||
-      window.sessionStorage.getItem(KEYS.token)
-    ) || null;
+    const match = document.cookie.match(new RegExp(`(?:^|; )${COOKIE_NAME}=([^;]*)`));
+    return match ? decodeURIComponent(match[1]) : null;
   } catch {
     return null;
   }
+};
+
+const writeCookieToken = (token, remember) => {
+  try {
+    const secure = window.location.protocol === "https:" ? "; Secure" : "";
+    const maxAge = remember ? `; Max-Age=${7 * 24 * 60 * 60}` : "";
+    document.cookie = `${COOKIE_NAME}=${encodeURIComponent(token)}; Path=/; SameSite=Lax${secure}${maxAge}`;
+  } catch {}
+};
+
+const clearCookieToken = () => {
+  try {
+    const secure = window.location.protocol === "https:" ? "; Secure" : "";
+    document.cookie = `${COOKIE_NAME}=; Path=/; Max-Age=0; SameSite=Lax${secure}`;
+  } catch {}
+};
+
+const readToken = () => {
+  try {
+    const stored =
+      window.localStorage.getItem(KEYS.token) ||
+      window.sessionStorage.getItem(KEYS.token);
+    if (stored) return JSON.parse(stored);
+  } catch {}
+  return readCookieToken();
 };
 
 const writeToken = (token, remember) => {
@@ -58,6 +83,7 @@ const writeToken = (token, remember) => {
       window.localStorage.removeItem(KEYS.token);
     }
   } catch {}
+  writeCookieToken(token, remember);
 };
 
 const clearToken = () => {
@@ -65,6 +91,7 @@ const clearToken = () => {
     window.localStorage.removeItem(KEYS.token);
     window.sessionStorage.removeItem(KEYS.token);
   } catch {}
+  clearCookieToken();
 };
 
 export function StoreProvider({ children }) {
@@ -131,6 +158,14 @@ export function StoreProvider({ children }) {
       try {
         const { user } = await api.auth.me();
         if (!mountedRef.current) return;
+        // Ensure a stored token exists for Authorization headers (covers sessions
+        // restored from the httpOnly cookie after a reload).
+        if (!window.localStorage.getItem(KEYS.token) && !window.sessionStorage.getItem(KEYS.token)) {
+          const cookieToken = readCookieToken();
+          if (cookieToken) {
+            window.localStorage.setItem(KEYS.token, JSON.stringify(cookieToken));
+          }
+        }
         setCurrentUser(user);
         setApiAvailable(true);
 
