@@ -95,7 +95,14 @@ export default function Topbar() {
                 Mon profil
               </button>
               <div className="menu-sep" />
-              <button className="danger" onClick={() => { logout(); setUserOpen(false); router.push("/login"); }}>
+              <button
+                className="danger"
+                onClick={async () => {
+                  setUserOpen(false);
+                  await logout();
+                  router.replace("/login");
+                }}
+              >
                 <LogOut size={15} />
                 Déconnexion
               </button>

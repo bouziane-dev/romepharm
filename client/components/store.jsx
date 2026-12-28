@@ -120,13 +120,15 @@ export function StoreProvider({ children }) {
     return () => { mountedRef.current = false; };
   }, []);
 
-  const logout = useCallback(() => {
+  const logout = useCallback(async () => {
     manualLoginRef.current = false;
-    try {
-      api.auth.logout();
-    } catch {}
+    // Start the server logout before clearing local credentials so the request
+    // still carries the auth token. Waiting for it lets the server expire the
+    // httpOnly cookie before any navigation to /login hits the middleware.
+    const remote = api.auth.logout().catch(() => {});
     clearToken();
     window.localStorage.removeItem(KEYS.session);
+    await remote;
     setCurrentUser(null);
     setApiAvailable(false);
     setProducts([]);

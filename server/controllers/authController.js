@@ -23,7 +23,8 @@ const setAuthCookie = (res, token) => {
 };
 
 const clearAuthCookie = (res) => {
-  res.clearCookie(COOKIE_NAME, { path: "/" });
+  const { maxAge: _maxAge, ...options } = authCookieOptions();
+  res.clearCookie(COOKIE_NAME, options);
 };
 
 exports.login = async (req, res, next) => {

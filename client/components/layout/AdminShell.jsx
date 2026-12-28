@@ -62,6 +62,12 @@ export default function AdminShell({ children }) {
     return () => document.removeEventListener("pointerdown", onClickOutside);
   }, [userOpen]);
 
+  const handleLogout = async () => {
+    setUserOpen(false);
+    await logout();
+    router.replace("/login");
+  };
+
   let adminName = "Admin";
   try {
     const raw = window.localStorage.getItem("romepharm-session");
@@ -106,7 +112,10 @@ export default function AdminShell({ children }) {
             <Link
               href="/login"
               className="nav-link"
-              onClick={() => logout()}
+              onClick={(e) => {
+                e.preventDefault();
+                handleLogout();
+              }}
               data-testid="link-admin-deconnexion"
             >
               <LogOut size={17} />
@@ -153,11 +162,7 @@ export default function AdminShell({ children }) {
                     <div className="menu-sep" />
                     <button
                       className="danger"
-                      onClick={() => {
-                        setUserOpen(false);
-                        logout();
-                        router.push("/login");
-                      }}
+                      onClick={handleLogout}
                     >
                       <LogOut size={15} />
                       Déconnexion

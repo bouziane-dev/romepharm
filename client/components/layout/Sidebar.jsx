@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   Store,
   ShoppingCart,
@@ -47,6 +47,13 @@ export function NavLink({ item, onNavigate }) {
 
 export default function Sidebar({ onNavigate }) {
   const { logout, currentUser } = useStore();
+  const router = useRouter();
+  const handleLogout = async (e) => {
+    e.preventDefault();
+    onNavigate?.();
+    await logout();
+    router.replace("/login");
+  };
   const displayName =
     (currentUser && (currentUser.shortName || currentUser.name)) || "";
   const initials =
@@ -72,7 +79,7 @@ export default function Sidebar({ onNavigate }) {
         <Link
           href="/login"
           className="nav-link"
-          onClick={logout}
+          onClick={handleLogout}
           data-testid="link-deconnexion"
         >
           <LogOut size={17} />
