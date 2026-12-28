@@ -33,6 +33,15 @@ const purchaseBatchSchema = new mongoose.Schema(
       trim: true,
       default: "",
     },
+    supplier: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+    expiryDate: {
+      type: Date,
+      default: null,
+    },
     note: {
       type: String,
       trim: true,

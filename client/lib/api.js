@@ -76,11 +76,6 @@ const api = {
         method: "PUT",
         body: JSON.stringify({ maxOrder }),
       }),
-    setUntrackedStock: (id, quantity) =>
-      request(`/api/products/${id}/untracked-stock`, {
-        method: "PUT",
-        body: JSON.stringify({ quantity }),
-      }),
   },
 
   purchases: {

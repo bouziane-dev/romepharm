@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Check, X, PackageCheck, Archive, MapPin, StickyNote, Layers, AlertTriangle } from "lucide-react";
+import { ArrowLeft, Check, X, PackageCheck, Archive, MapPin, StickyNote, Layers } from "lucide-react";
 import { useStore } from "@/components/store";
 import PageHeader from "@/components/ui/PageHeader";
 import EmptyState from "@/components/ui/EmptyState";
@@ -260,7 +260,6 @@ function CostTraceability({ order }) {
     0
   );
   const cogs = lines.reduce((s, l) => s + (Number(l.cogs) || 0), 0);
-  const untracked = lines.reduce((s, l) => s + (Number(l.untrackedQuantity) || 0), 0);
   const delivery = Number(order.deliveryPrice) || 0;
   const revenue = productRevenue + delivery;
   const profit = revenue - cogs;
@@ -271,20 +270,11 @@ function CostTraceability({ order }) {
         <div>
           <h2 className="order-card-title">Traçabilité des coûts & marge</h2>
           <p className="order-card-sub">
-            Prix de vente facturé et lots d'achat consommés selon la méthode FIFO.
+            Prix de vente facturé et lots d'achat consommés selon la méthode du premier entré, premier sorti.
           </p>
         </div>
         <Layers size={17} color="hsl(var(--primary))" />
       </div>
-
-      {untracked > 0 ? (
-        <div className="form-alert" role="status" style={{ marginTop: 12 }}>
-          <AlertTriangle size={15} />
-          <span>
-            {untracked} unité(s) proviennent du stock historique sans prix d'achat enregistré : leur coût n'est pas inclus dans la marge.
-          </span>
-        </div>
-      ) : null}
 
       <div className="cost-lines">
         {lines.map((line, i) => (
@@ -301,13 +291,11 @@ function CostTraceability({ order }) {
               <div className="cost-allocations">
                 {line.costAllocations.map((a, j) => (
                   <span key={j} className="cost-chip mono">
-                    {a.quantity} u. × {formatDA(a.unitCost)} DA = {formatDA(a.cost)} DA
+                    {a.quantity} {a.quantity === 1 ? "unité" : "unités"} × {formatDA(a.unitCost)} DA = {formatDA(a.cost)} DA
                   </span>
                 ))}
               </div>
-            ) : (
-              <span className="cost-chip">{line.untrackedQuantity || line.quantity} u. sans coût d'achat</span>
-            )}
+            ) : null}
           </div>
         ))}
       </div>
@@ -318,7 +306,7 @@ function CostTraceability({ order }) {
           <strong className="mono">{formatDA(productRevenue)} DA</strong>
         </div>
         <div className="summary-row">
-          <span>Coût d'achat (FIFO)</span>
+          <span>Coût d'achat des ventes</span>
           <strong className="mono">{formatDA(cogs)} DA</strong>
         </div>
         {deliveryPriceValue(order) ? (

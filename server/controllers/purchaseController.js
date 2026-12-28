@@ -32,6 +32,15 @@ const parseDate = (value) => {
   return d;
 };
 
+const parseOptionalDate = (value) => {
+  if (value === undefined || value === null || value === "") return null;
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) {
+    throw httpError("Date de péremption invalide.");
+  }
+  return d;
+};
+
 const withProduct = (batch) => {
   const obj = typeof batch.toObject === "function" ? batch.toObject() : { ...batch };
   if (obj.product && typeof obj.product === "object" && obj.product.name) {
@@ -77,6 +86,7 @@ exports.list = async (req, res, next) => {
         (b) =>
           regex.test(b.product?.name || "") ||
           regex.test(b.reference || "") ||
+          regex.test(b.supplier || "") ||
           regex.test(b.note || "")
       );
     }
@@ -124,7 +134,7 @@ exports.forProduct = async (req, res, next) => {
 
 exports.create = async (req, res, next) => {
   try {
-    const { product: productId, quantity, unitCost, purchaseDate, reference, note } = req.body;
+    const { product: productId, quantity, unitCost, purchaseDate, expiryDate, reference, supplier, note } = req.body;
     if (!productId || !mongoose.Types.ObjectId.isValid(productId)) {
       throw httpError("Sélectionnez un produit valide.");
     }
@@ -136,6 +146,7 @@ exports.create = async (req, res, next) => {
     const qty = parsePositiveInt(quantity, "La quantité achetée");
     const cost = parseCost(unitCost);
     const date = parseDate(purchaseDate);
+    const expiry = parseOptionalDate(expiryDate);
 
     const batch = await PurchaseBatch.create({
       product: product._id,
@@ -143,7 +154,9 @@ exports.create = async (req, res, next) => {
       remainingQuantity: qty,
       unitCost: cost,
       purchaseDate: date,
+      expiryDate: expiry,
       reference: typeof reference === "string" ? reference.trim().slice(0, 120) : "",
+      supplier: typeof supplier === "string" ? supplier.trim().slice(0, 120) : "",
       note: typeof note === "string" ? note.trim().slice(0, 500) : "",
       createdBy: req.user._id,
     });
@@ -169,8 +182,12 @@ exports.update = async (req, res, next) => {
     const filter = { _id: batch._id };
     if (req.body.unitCost !== undefined) patch.unitCost = parseCost(req.body.unitCost);
     if (req.body.purchaseDate !== undefined) patch.purchaseDate = parseDate(req.body.purchaseDate);
+    if (req.body.expiryDate !== undefined) patch.expiryDate = parseOptionalDate(req.body.expiryDate);
     if (req.body.reference !== undefined) {
       patch.reference = String(req.body.reference || "").trim().slice(0, 120);
+    }
+    if (req.body.supplier !== undefined) {
+      patch.supplier = String(req.body.supplier || "").trim().slice(0, 120);
     }
     if (req.body.note !== undefined) {
       patch.note = String(req.body.note || "").trim().slice(0, 500);

@@ -3840,18 +3840,6 @@ p {
   margin-top: 4px;
 }
 
-.legacy-stock-row {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  margin-top: 10px;
-  flex-wrap: wrap;
-}
-
-.legacy-stock-row .text-input {
-  width: 120px;
-}
-
 .batch-list {
   display: flex;
   flex-direction: column;

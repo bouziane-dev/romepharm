@@ -419,15 +419,6 @@ exports.getOverview = async (req, res, next) => {
       productMargins,
     };
 
-    if (inventory.untrackedStockUnits > 0 || financial.all.untrackedUnits > 0) {
-      addInsight(
-        "attention",
-        "Stock ou ventes sans historique de coût",
-        `${inventory.untrackedStockUnits} unité(s) en stock et ${financial.all.untrackedUnits} unité(s) vendue(s) n'ont pas de prix d'achat enregistré. Ajoutez des lots d'achat pour fiabiliser la marge.`,
-        "warn"
-      );
-    }
-
     res.json({
       financial,
       periods: {

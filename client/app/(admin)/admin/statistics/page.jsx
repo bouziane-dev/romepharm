@@ -356,7 +356,7 @@ export default function AdminStatistics() {
             <div className="surface stat-card">
               <div className="stat-card-head">
                 <div className="stat-icon"><Euro size={18} /></div>
-                <span className="stat-trend up"><TrendingUp size={11} />CA</span>
+                <span className="stat-trend up"><TrendingUp size={11} />Revenus</span>
               </div>
               <div className="stat-value">{formatDA(breakdown.revenue)}</div>
               <div className="stat-label">Chiffre d'affaires (hors annulées)</div>
@@ -364,7 +364,7 @@ export default function AdminStatistics() {
             <div className="surface stat-card">
               <div className="stat-card-head">
                 <div className="stat-icon orange"><Package size={18} /></div>
-                <span className="stat-trend up">Vol.</span>
+                <span className="stat-trend up">Volume</span>
               </div>
               <div className="stat-value">{breakdown.count}</div>
               <div className="stat-label">Commandes</div>
@@ -387,9 +387,9 @@ export default function AdminStatistics() {
 
           <div className="section-heading">
             <div>
-              <h2>Rentabilité & coûts (FIFO)</h2>
+              <h2>Rentabilité et coûts</h2>
               <p>
-                Chiffre d'affaires au prix réellement facturé, coût d'achat des lots consommés et valeur du stock restant.
+                Chiffre d'affaires au prix réellement facturé, coût d'achat des ventes (premier entré, premier sorti) et valeur du stock restant.
               </p>
             </div>
             <Link href="/admin/purchases" className="auth-link">Gérer les achats →</Link>
@@ -401,7 +401,7 @@ export default function AdminStatistics() {
                 <div className="stat-icon"><ShoppingBag size={18} /></div>
               </div>
               <div className="stat-value mono">{formatDA(breakdown.cogs)}</div>
-              <div className="stat-label">Coût d'achat des ventes (COGS)</div>
+              <div className="stat-label">Coût d'achat des ventes</div>
             </div>
             <div className="surface stat-card">
               <div className="stat-card-head">
@@ -426,21 +426,12 @@ export default function AdminStatistics() {
             </div>
           </div>
 
-          {breakdown.untrackedUnits > 0 ? (
-            <div className="form-alert" role="status" style={{ marginTop: 14 }}>
-              <AlertTriangle size={15} />
-              <span>
-                {breakdown.untrackedUnits} unité(s) vendue(s) sur cette période sans coût d'achat enregistré (stock historique). La marge brute est donc surestimée tant que ces unités ne sont pas valorisées.
-              </span>
-            </div>
-          ) : null}
-
           <section className="surface table-surface" style={{ marginTop: 18 }}>
             <div className="order-card-head" style={{ padding: "18px 20px 0" }}>
               <div>
                 <h3 className="order-card-title">Rentabilité par produit</h3>
                 <p className="order-card-sub">
-                  Revenu réel, coût FIFO et marge sur les commandes filtrées.
+                  Revenu réel, coût d'achat des ventes et marge sur les commandes filtrées.
                 </p>
               </div>
             </div>
@@ -497,7 +488,7 @@ export default function AdminStatistics() {
                 {breakdown.topCategories.map((c, idx) => (
                   <div key={c.name} className="top-product">
                     <div className={`rank ${idx === 0 ? "first" : ""}`}>{idx + 1}</div>
-                    <div><strong>{c.name}</strong><span>CA</span></div>
+                    <div><strong>{c.name}</strong><span>Chiffre d'affaires</span></div>
                     <span className="units">{formatDA(c.revenue)}</span>
                   </div>
                 ))}
@@ -540,7 +531,9 @@ export default function AdminStatistics() {
                       <strong>{p.name}</strong>
                       <span>{p.category}</span>
                     </div>
-                    <span className="units">{p.units} u. · {formatDA(p.revenue)}</span>
+                    <span className="units">
+                      {p.units} {p.units === 1 ? "unité" : "unités"} · {formatDA(p.revenue)}
+                    </span>
                   </div>
                 ))}
                 {breakdown.topProducts.length === 0 ? <EmptyNote text="Aucun produit vendu sur cette période" /> : null}

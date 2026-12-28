@@ -86,7 +86,7 @@ function TopProducts({ data }) {
               <span>{p.category}</span>
             </div>
             <span className="units">
-              {p.units} u. · {formatDA(p.revenue)}
+              {p.units} {p.units === 1 ? "unité" : "unités"} · {formatDA(p.revenue)}
               {p.profit !== undefined ? ` · marge ${formatDA(p.profit)}` : ""}
             </span>
           </div>
@@ -236,7 +236,7 @@ export default function AdminDashboard() {
             <div>
               <span>Marge brute du mois</span>
               <strong className="mono">{formatDA(stats.financial.month?.grossProfit || 0)}</strong>
-              <small>{stats.financial.month?.marginPct || 0} % · COGS {formatDA(stats.financial.month?.cogs || 0)}</small>
+              <small>{stats.financial.month?.marginPct || 0} % · Coût d'achat des ventes {formatDA(stats.financial.month?.cogs || 0)}</small>
             </div>
           </Link>
           <Link href="/admin/purchases" className="finance-item">
@@ -244,7 +244,7 @@ export default function AdminDashboard() {
             <div>
               <span>Valeur du stock restant</span>
               <strong className="mono">{formatDA(stats.financial.inventory?.value || 0)}</strong>
-              <small>{stats.financial.inventory?.trackedUnits || 0} u. suivies · {stats.financial.inventory?.batchCount || 0} lots</small>
+              <small>{stats.financial.inventory?.trackedUnits || 0} unités en stock · {stats.financial.inventory?.batchCount || 0} lots</small>
             </div>
           </Link>
           <Link href="/admin/purchases" className="finance-item">

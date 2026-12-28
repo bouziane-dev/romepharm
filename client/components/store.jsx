@@ -259,26 +259,27 @@ export function StoreProvider({ children }) {
 
   const addProduct = useCallback(
     async (data) => {
-      if (!apiAvailable) return;
-      try {
-        const created = await api.products.create(data);
-        setProducts((prev) => [...prev, created]);
-      } catch {}
+      if (!apiAvailable) {
+        throw new Error("Service indisponible. Veuillez réessayer.");
+      }
+      const created = await api.products.create(data);
+      setProducts((prev) => [...prev, created]);
+      return created;
     },
     [apiAvailable]
   );
 
   const updateProduct = useCallback(
     async (id, patch) => {
-      setProducts((prev) =>
-        prev.map((p) => (p.id === id ? { ...p, ...patch } : p))
-      );
-      if (apiAvailable) {
-        try {
-          const updated = await api.products.update(id, patch);
-          setProducts((prev) => prev.map((p) => (p.id === id ? updated : p)));
-        } catch {}
+      if (!apiAvailable) {
+        setProducts((prev) =>
+          prev.map((p) => (p.id === id ? { ...p, ...patch } : p))
+        );
+        return null;
       }
+      const updated = await api.products.update(id, patch);
+      setProducts((prev) => prev.map((p) => (p.id === id ? updated : p)));
+      return updated;
     },
     [apiAvailable]
   );
@@ -589,12 +590,12 @@ export function StoreProvider({ children }) {
 
   const removeProduct = useCallback(
     async (id) => {
-      setProducts((prev) => prev.filter((p) => p.id !== id));
-      if (apiAvailable) {
-        try {
-          await api.products.remove(id);
-        } catch {}
+      if (!apiAvailable) {
+        setProducts((prev) => prev.filter((p) => p.id !== id));
+        return;
       }
+      await api.products.remove(id);
+      setProducts((prev) => prev.filter((p) => p.id !== id));
     },
     [apiAvailable]
   );

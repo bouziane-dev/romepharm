@@ -20,9 +20,17 @@ import api from "@/lib/api";
 import { useStore } from "@/components/store";
 
 const today = () => new Date().toISOString().slice(0, 10);
-const toDateInput = (d) => (d ? new Date(d).toISOString().slice(0, 10) : today());
+const toDateInput = (d) => (d ? new Date(d).toISOString().slice(0, 10) : "");
 
-const EMPTY_FORM = { product: "", quantity: "", unitCost: "", purchaseDate: today(), reference: "" };
+const EMPTY_FORM = {
+  product: "",
+  quantity: "",
+  unitCost: "",
+  purchaseDate: today(),
+  expiryDate: "",
+  reference: "",
+  supplier: "",
+};
 
 export default function AdminPurchases() {
   const { products, refreshProducts, showToast } = useStore();
@@ -67,7 +75,6 @@ export default function AdminPurchases() {
           name: p.name,
           category: p.category,
           trackedStock: p.trackedStock || 0,
-          untrackedStock: p.untrackedStock || 0,
           batchCount: p.batchCount || 0,
           inventoryValue: p.inventoryValue || 0,
         }))
@@ -84,7 +91,7 @@ export default function AdminPurchases() {
     return !q
       ? batches
       : batches.filter((b) =>
-          `${b.productName || ""} ${b.reference || ""} ${b.note || ""}`
+          `${b.productName || ""} ${b.reference || ""} ${b.supplier || ""} ${b.note || ""}`
             .toLowerCase()
             .includes(q)
         );
@@ -103,7 +110,9 @@ export default function AdminPurchases() {
         quantity: Number(form.quantity),
         unitCost: Number(form.unitCost),
         purchaseDate: form.purchaseDate || today(),
+        expiryDate: form.expiryDate || null,
         reference: form.reference,
+        supplier: form.supplier,
       });
       setForm({ ...EMPTY_FORM, product: form.product });
       await load();
@@ -121,7 +130,9 @@ export default function AdminPurchases() {
       quantity: String(b.quantity),
       unitCost: String(b.unitCost),
       purchaseDate: toDateInput(b.purchaseDate),
+      expiryDate: toDateInput(b.expiryDate),
       reference: b.reference || "",
+      supplier: b.supplier || "",
     });
     setError("");
   };
@@ -134,7 +145,9 @@ export default function AdminPurchases() {
         quantity: Number(editForm.quantity),
         unitCost: Number(editForm.unitCost),
         purchaseDate: editForm.purchaseDate,
+        expiryDate: editForm.expiryDate || null,
         reference: editForm.reference,
+        supplier: editForm.supplier,
       });
       setEditingId(null);
       await load();
@@ -168,7 +181,7 @@ export default function AdminPurchases() {
       <PageHeader
         eyebrow="Inventaire & coûts"
         title="Achats & stocks"
-        description="Enregistrez vos lots d'achat, suivez le stock restant et calculez la valeur de l'inventaire (FIFO)."
+        description="Enregistrez vos lots d'achat, suivez le stock restant et calculez la valeur de l'inventaire selon la méthode du premier entré, premier sorti."
       />
 
       <div className="stat-grid finance-grid">
@@ -180,7 +193,7 @@ export default function AdminPurchases() {
             </span>
           </div>
           <div className="stat-value mono">{formatDA(inv?.value || 0)} DA</div>
-          <div className="stat-trend">{inv?.trackedUnits || 0} unités suivies par lots</div>
+          <div className="stat-trend">{inv?.trackedUnits || 0} unités en stock</div>
         </div>
         <div className="stat-card">
           <div className="stat-card-head">
@@ -228,7 +241,7 @@ export default function AdminPurchases() {
           <div>
             <h3 className="order-card-title">Nouvel achat</h3>
             <p className="order-card-sub">
-              Chaque lot conserve sa quantité restante et son prix d'achat unitaire pour le calcul FIFO.
+              Chaque lot conserve sa quantité restante et son prix d'achat unitaire pour le calcul du coût selon la méthode du premier entré, premier sorti.
             </p>
           </div>
         </div>
@@ -290,13 +303,33 @@ export default function AdminPurchases() {
             />
           </div>
           <div className="field">
-            <label htmlFor="pur-ref">Référence / facture</label>
+            <label htmlFor="pur-expiry">Date de péremption</label>
+            <input
+              id="pur-expiry"
+              className="text-input"
+              type="date"
+              value={form.expiryDate}
+              onChange={(e) => setForm((f) => ({ ...f, expiryDate: e.target.value }))}
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="pur-ref">Référence (facture / bon)</label>
             <input
               id="pur-ref"
               className="text-input"
               value={form.reference}
               onChange={(e) => setForm((f) => ({ ...f, reference: e.target.value }))}
-              placeholder="Ex : FAC-2026-14"
+              placeholder="Numéro de facture ou de bon"
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="pur-supplier">Fournisseur</label>
+            <input
+              id="pur-supplier"
+              className="text-input"
+              value={form.supplier}
+              onChange={(e) => setForm((f) => ({ ...f, supplier: e.target.value }))}
+              placeholder="Nom du fournisseur"
             />
           </div>
           <div className="field full form-actions-row">
@@ -315,7 +348,7 @@ export default function AdminPurchases() {
             className="search-input"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Rechercher un produit ou une référence..."
+            placeholder="Rechercher un produit, un fournisseur ou une référence..."
           />
         </div>
         <button className="button button-secondary" onClick={load} disabled={loading}>
@@ -328,13 +361,15 @@ export default function AdminPurchases() {
         <table className="data-table">
           <thead>
             <tr>
-              <th>Date</th>
+              <th>Date d'achat</th>
               <th>Produit</th>
               <th>Quantité</th>
               <th>Restant</th>
-              <th>Prix unitaire</th>
-              <th>Coût total</th>
+              <th>Prix d'achat</th>
+              <th>Péremption</th>
               <th>Référence</th>
+              <th>Fournisseur</th>
+              <th>Coût total</th>
               <th style={{ textAlign: "right" }}>Action</th>
             </tr>
           </thead>
@@ -342,7 +377,7 @@ export default function AdminPurchases() {
             {filteredBatches.map((b) => (
               <tr key={b.id}>
                 {editingId === b.id ? (
-                  <td data-label="Modifier" colSpan={8}>
+                  <td data-label="Modifier" colSpan={10}>
                     <div className="batch-edit-form wide">
                       <div className="field">
                         <label>Quantité</label>
@@ -355,7 +390,7 @@ export default function AdminPurchases() {
                         />
                       </div>
                       <div className="field">
-                        <label>Prix unitaire</label>
+                        <label>Prix d'achat</label>
                         <input
                           className="text-input"
                           type="number"
@@ -366,7 +401,7 @@ export default function AdminPurchases() {
                         />
                       </div>
                       <div className="field">
-                        <label>Date</label>
+                        <label>Date d'achat</label>
                         <input
                           className="text-input"
                           type="date"
@@ -375,11 +410,28 @@ export default function AdminPurchases() {
                         />
                       </div>
                       <div className="field">
-                        <label>Référence</label>
+                        <label>Date de péremption</label>
+                        <input
+                          className="text-input"
+                          type="date"
+                          value={editForm.expiryDate}
+                          onChange={(e) => setEditForm((f) => ({ ...f, expiryDate: e.target.value }))}
+                        />
+                      </div>
+                      <div className="field">
+                        <label>Référence (facture / bon)</label>
                         <input
                           className="text-input"
                           value={editForm.reference}
                           onChange={(e) => setEditForm((f) => ({ ...f, reference: e.target.value }))}
+                        />
+                      </div>
+                      <div className="field">
+                        <label>Fournisseur</label>
+                        <input
+                          className="text-input"
+                          value={editForm.supplier}
+                          onChange={(e) => setEditForm((f) => ({ ...f, supplier: e.target.value }))}
                         />
                       </div>
                       <div className="batch-actions">
@@ -396,7 +448,7 @@ export default function AdminPurchases() {
                   </td>
                 ) : (
                   <>
-                    <td data-label="Date">
+                    <td data-label="Date d'achat">
                       <span className="mono">
                         {new Date(b.purchaseDate).toLocaleDateString("fr-FR")}
                       </span>
@@ -406,9 +458,13 @@ export default function AdminPurchases() {
                     </td>
                     <td data-label="Quantité" className="mono">{b.quantity}</td>
                     <td data-label="Restant" className="mono"><b>{b.remainingQuantity}</b></td>
-                    <td data-label="Prix unitaire" className="mono">{formatDA(b.unitCost)} DA</td>
-                    <td data-label="Coût total" className="mono">{formatDA(b.totalCost)} DA</td>
+                    <td data-label="Prix d'achat" className="mono">{formatDA(b.unitCost)} DA</td>
+                    <td data-label="Péremption" className="mono">
+                      {b.expiryDate ? new Date(b.expiryDate).toLocaleDateString("fr-FR") : "—"}
+                    </td>
                     <td data-label="Référence">{b.reference || "—"}</td>
+                    <td data-label="Fournisseur">{b.supplier || "—"}</td>
+                    <td data-label="Coût total" className="mono">{formatDA(b.totalCost)} DA</td>
                     <td data-label="Action" style={{ textAlign: "right" }}>
                       <div className="inline-actions">
                         <button
@@ -436,8 +492,8 @@ export default function AdminPurchases() {
             ))}
             {!filteredBatches.length && !loading ? (
               <tr>
-                <td colSpan={8} className="empty-cell">
-                  Aucun achat enregistré. Ajoutez un lot ci-dessus pour démarrer le suivi FIFO.
+                <td colSpan={10} className="empty-cell">
+                  Aucun achat enregistré. Ajoutez un lot ci-dessus pour suivre votre stock.
                 </td>
               </tr>
             ) : null}
@@ -450,7 +506,7 @@ export default function AdminPurchases() {
           <div>
             <h3 className="order-card-title">Valorisation du stock par produit</h3>
             <p className="order-card-sub">
-              Valeur au prix d'achat des unités restantes. Le stock sans historique de coût n'est pas valorisé.
+              Valeur au prix d'achat des unités restantes en stock.
             </p>
           </div>
         </div>
@@ -458,8 +514,7 @@ export default function AdminPurchases() {
           <thead>
             <tr>
               <th>Produit</th>
-              <th>Stock suivi</th>
-              <th>Stock sans coût</th>
+              <th>Stock disponible</th>
               <th>Lots</th>
               <th style={{ textAlign: "right" }}>Valeur restante</th>
             </tr>
@@ -468,8 +523,9 @@ export default function AdminPurchases() {
             {inventoryRows.map((p) => (
               <tr key={p.id}>
                 <td data-label="Produit"><strong>{p.name}</strong></td>
-                <td data-label="Stock suivi" className="mono">{p.trackedStock} u.</td>
-                <td data-label="Stock sans coût" className="mono">{p.untrackedStock} u.</td>
+                <td data-label="Stock disponible" className="mono">
+                  {p.trackedStock} {p.trackedStock === 1 ? "unité" : "unités"}
+                </td>
                 <td data-label="Lots" className="mono">{p.batchCount}</td>
                 <td data-label="Valeur restante" className="mono" style={{ textAlign: "right" }}>
                   <strong>{formatDA(p.inventoryValue)} DA</strong>

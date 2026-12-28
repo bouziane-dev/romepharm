@@ -2,7 +2,7 @@ const Product = require("../models/Product");
 const User = require("../models/User");
 const PurchaseBatch = require("../models/PurchaseBatch");
 const { escapeRegExp } = require("../utils/validation");
-const { getInventorySummary } = require("../utils/inventory");
+const { getInventorySummary, roundDA } = require("../utils/inventory");
 
 // Adds effectiveDiscount: the client's personal override for a product when
 // one exists (including 0 %), otherwise the product's catalogue discount.
@@ -82,25 +82,93 @@ exports.getById = async (req, res, next) => {
   }
 };
 
+const httpError = (message, status = 400) =>
+  Object.assign(new Error(message), { status });
+
+// Product creation can include its first purchase lot so the admin fills one
+// single form (selling price, buying price, quantity, expiry, supplier...).
+const parseInitialBatch = (raw) => {
+  if (!raw) return null;
+  const quantity = Number(raw.quantity);
+  if (!Number.isInteger(quantity) || quantity < 1) {
+    throw httpError("La quantité initiale doit être un entier supérieur à 0.");
+  }
+  const unitCost = Number(raw.unitCost);
+  if (!Number.isFinite(unitCost) || unitCost < 0) {
+    throw httpError("Le prix d'achat doit être supérieur ou égal à 0.");
+  }
+  let purchaseDate = new Date();
+  if (raw.purchaseDate) {
+    purchaseDate = new Date(raw.purchaseDate);
+    if (Number.isNaN(purchaseDate.getTime())) {
+      throw httpError("Date d'achat invalide.");
+    }
+  }
+  let expiryDate = null;
+  if (raw.expiryDate) {
+    expiryDate = new Date(raw.expiryDate);
+    if (Number.isNaN(expiryDate.getTime())) {
+      throw httpError("Date de péremption invalide.");
+    }
+  }
+  return {
+    quantity,
+    unitCost: roundDA(unitCost),
+    purchaseDate,
+    expiryDate,
+    reference: String(raw.reference || "").trim().slice(0, 120),
+    supplier: String(raw.supplier || "").trim().slice(0, 120),
+  };
+};
+
 exports.create = async (req, res, next) => {
   try {
-    const { name, detail, category, price, stock, discount, maxOrder } = req.body;
+    const { name, detail, category, price, stock, discount, maxOrder, batch } = req.body;
 
-    if (!name || !price) {
-      return res.status(400).json({ message: "Nom et prix requis." });
+    if (!name || !String(name).trim()) {
+      return res.status(400).json({ message: "Le nom du produit est requis." });
+    }
+    if (!detail || !String(detail).trim()) {
+      return res.status(400).json({ message: "La description du produit est requise." });
+    }
+    if (!price || Number(price) <= 0) {
+      return res.status(400).json({ message: "Le prix de vente doit être supérieur à 0." });
     }
 
+    const initialBatch = parseInitialBatch(batch);
+
     const product = await Product.create({
-      name,
-      detail,
+      name: String(name).trim(),
+      detail: String(detail).trim(),
       category,
-      price,
+      price: Number(price),
       stock,
       discount: discount || 0,
       maxOrder: stock === "Stock limité" ? maxOrder : undefined,
     });
 
-    res.status(201).json(product);
+    if (initialBatch) {
+      try {
+        await PurchaseBatch.create({
+          product: product._id,
+          quantity: initialBatch.quantity,
+          remainingQuantity: initialBatch.quantity,
+          unitCost: initialBatch.unitCost,
+          purchaseDate: initialBatch.purchaseDate,
+          expiryDate: initialBatch.expiryDate,
+          reference: initialBatch.reference,
+          supplier: initialBatch.supplier,
+          createdBy: req.user._id,
+        });
+      } catch (error) {
+        // Never leave a product without its initial lot behind.
+        await Product.deleteOne({ _id: product._id }).catch(() => {});
+        throw error;
+      }
+    }
+
+    const inventory = await getInventorySummary();
+    res.status(201).json(withEffectiveDiscount(product, req.user, inventory.byProduct)[0]);
   } catch (error) {
     next(error);
   }
@@ -115,7 +183,8 @@ exports.update = async (req, res, next) => {
     if (!product) {
       return res.status(404).json({ message: "Produit introuvable." });
     }
-    res.json(product);
+    const inventory = await getInventorySummary();
+    res.json(withEffectiveDiscount(product, req.user, inventory.byProduct)[0]);
   } catch (error) {
     next(error);
   }
@@ -149,7 +218,8 @@ exports.updateMaxOrder = async (req, res, next) => {
     if (!product) {
       return res.status(404).json({ message: "Produit introuvable." });
     }
-    res.json(product);
+    const inventory = await getInventorySummary();
+    res.json(withEffectiveDiscount(product, req.user, inventory.byProduct)[0]);
   } catch (error) {
     next(error);
   }

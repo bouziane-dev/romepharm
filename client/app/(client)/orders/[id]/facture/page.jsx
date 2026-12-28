@@ -106,7 +106,7 @@ export default function InvoicePage({ params }) {
           <thead>
             <tr>
               <th>Référence</th>
-              <th>Qté</th>
+              <th>Quantité</th>
               <th>Prix unitaire</th>
               <th style={{ textAlign: "right" }}>Total</th>
             </tr>

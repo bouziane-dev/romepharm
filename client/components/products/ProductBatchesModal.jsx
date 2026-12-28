@@ -9,9 +9,16 @@ import { formatDA } from "@/lib/format";
 import { useStore } from "@/components/store";
 
 const today = () => new Date().toISOString().slice(0, 10);
-const toDateInput = (d) => (d ? new Date(d).toISOString().slice(0, 10) : today());
+const toDateInput = (d) => (d ? new Date(d).toISOString().slice(0, 10) : "");
 
-const EMPTY_BATCH = { quantity: "", unitCost: "", purchaseDate: today(), reference: "" };
+const EMPTY_BATCH = {
+  quantity: "",
+  unitCost: "",
+  purchaseDate: today(),
+  expiryDate: "",
+  reference: "",
+  supplier: "",
+};
 
 export default function ProductBatchesModal({ product, open, onClose, onChanged }) {
   const { refreshProducts, showToast } = useStore();
@@ -19,7 +26,6 @@ export default function ProductBatchesModal({ product, open, onClose, onChanged 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [form, setForm] = useState(EMPTY_BATCH);
-  const [legacyStock, setLegacyStock] = useState("");
   const [saving, setSaving] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [editForm, setEditForm] = useState({});
@@ -35,7 +41,6 @@ export default function ProductBatchesModal({ product, open, onClose, onChanged 
       const res = await api.purchases.forProduct(product.id);
       if (requestRef.current !== requestId) return;
       setData(res);
-      setLegacyStock(String(res.untrackedStock ?? 0));
     } catch (e) {
       if (requestRef.current !== requestId) return;
       setData(null);
@@ -49,7 +54,6 @@ export default function ProductBatchesModal({ product, open, onClose, onChanged 
     if (open) {
       setData(null);
       setForm({ ...EMPTY_BATCH, purchaseDate: today() });
-      setLegacyStock("");
       setEditingId(null);
       setDeleteTarget(null);
       setError("");
@@ -78,31 +82,14 @@ export default function ProductBatchesModal({ product, open, onClose, onChanged 
         quantity: Number(form.quantity),
         unitCost: Number(form.unitCost),
         purchaseDate: form.purchaseDate || today(),
+        expiryDate: form.expiryDate || null,
         reference: form.reference,
+        supplier: form.supplier,
       });
       setForm({ ...EMPTY_BATCH, purchaseDate: today() });
       await notifyChanged("Lot d'achat enregistré");
     } catch (err) {
       setError(err.message || "Impossible d'enregistrer le lot.");
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const saveLegacy = async () => {
-    const raw = String(legacyStock).trim();
-    const qty = Number(raw);
-    if (!/^\d+$/.test(raw) || !Number.isSafeInteger(qty) || qty < 0) {
-      setError("Le stock sans coût doit être un nombre entier positif ou nul.");
-      return;
-    }
-    setError("");
-    setSaving(true);
-    try {
-      await api.products.setUntrackedStock(product.id, qty);
-      await notifyChanged("Stock initial sans coût mis à jour");
-    } catch (err) {
-      setError(err.message || "Impossible de mettre à jour le stock initial.");
     } finally {
       setSaving(false);
     }
@@ -114,7 +101,9 @@ export default function ProductBatchesModal({ product, open, onClose, onChanged 
       quantity: String(b.quantity),
       unitCost: String(b.unitCost),
       purchaseDate: toDateInput(b.purchaseDate),
+      expiryDate: toDateInput(b.expiryDate),
       reference: b.reference || "",
+      supplier: b.supplier || "",
     });
     setError("");
   };
@@ -127,7 +116,9 @@ export default function ProductBatchesModal({ product, open, onClose, onChanged 
         quantity: Number(editForm.quantity),
         unitCost: Number(editForm.unitCost),
         purchaseDate: editForm.purchaseDate,
+        expiryDate: editForm.expiryDate || null,
         reference: editForm.reference,
+        supplier: editForm.supplier,
       });
       setEditingId(null);
       await notifyChanged("Lot mis à jour");
@@ -173,12 +164,19 @@ export default function ProductBatchesModal({ product, open, onClose, onChanged 
         <>
           <div className="batch-summary">
             <div>
-              <span>Stock suivi</span>
-              <strong>{data.trackedStock} u.</strong>
+              <span>Stock disponible</span>
+              <strong>
+                {(data.trackedStock || 0) + (data.untrackedStock || 0)}{" "}
+                {(data.trackedStock || 0) + (data.untrackedStock || 0) === 1 ? "unité" : "unités"}
+              </strong>
             </div>
             <div>
-              <span>Stock sans coût</span>
-              <strong>{data.untrackedStock} u.</strong>
+              <span>Prix d'achat moyen</span>
+              <strong className="mono">
+                {data.trackedStock > 0
+                  ? `${formatDA(data.inventoryValue / data.trackedStock)} DA`
+                  : "—"}
+              </strong>
             </div>
             <div>
               <span>Valeur restante</span>
@@ -236,13 +234,33 @@ export default function ProductBatchesModal({ product, open, onClose, onChanged 
                 />
               </div>
               <div className="field">
-                <label htmlFor="batch-ref">Référence / fournisseur</label>
+                <label htmlFor="batch-expiry">Date de péremption</label>
+                <input
+                  id="batch-expiry"
+                  className="text-input"
+                  type="date"
+                  value={form.expiryDate}
+                  onChange={(e) => setForm((f) => ({ ...f, expiryDate: e.target.value }))}
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="batch-ref">Référence (facture / bon)</label>
                 <input
                   id="batch-ref"
                   className="text-input"
                   value={form.reference}
                   onChange={(e) => setForm((f) => ({ ...f, reference: e.target.value }))}
-                  placeholder="Facture, bon de livraison..."
+                  placeholder="Numéro de facture ou de bon"
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="batch-supplier">Fournisseur</label>
+                <input
+                  id="batch-supplier"
+                  className="text-input"
+                  value={form.supplier}
+                  onChange={(e) => setForm((f) => ({ ...f, supplier: e.target.value }))}
+                  placeholder="Nom du fournisseur"
                 />
               </div>
               <div className="batch-form-foot">
@@ -255,28 +273,7 @@ export default function ProductBatchesModal({ product, open, onClose, onChanged 
           </div>
 
           <div className="batch-section">
-            <h4>Stock existant sans historique de coût</h4>
-            <p className="muted-note">
-              Unités déjà en rayon avant le suivi des achats. Elles sont consommées en premier (FIFO) mais sans coût d'achat connu.
-            </p>
-            <div className="legacy-stock-row">
-              <input
-                className="text-input"
-                type="number"
-                min={0}
-                step={1}
-                aria-label="Stock initial sans coût"
-                value={legacyStock}
-                onChange={(e) => setLegacyStock(e.target.value)}
-              />
-              <Button variant="secondary" onClick={saveLegacy} disabled={saving}>
-                Enregistrer
-              </Button>
-            </div>
-          </div>
-
-          <div className="batch-section">
-            <h4>Historique des lots (FIFO : date la plus ancienne en premier)</h4>
+            <h4>Lots d'achat (premier entré, premier sorti)</h4>
             {data.batches.length ? (
               <div className="batch-list">
                 {data.batches.map((b) => (
@@ -294,7 +291,7 @@ export default function ProductBatchesModal({ product, open, onClose, onChanged 
                           />
                         </div>
                         <div className="field">
-                          <label>Prix unitaire</label>
+                          <label>Prix d'achat unitaire</label>
                           <input
                             className="text-input"
                             type="number"
@@ -305,7 +302,7 @@ export default function ProductBatchesModal({ product, open, onClose, onChanged 
                           />
                         </div>
                         <div className="field">
-                          <label>Date</label>
+                          <label>Date d'achat</label>
                           <input
                             className="text-input"
                             type="date"
@@ -314,11 +311,28 @@ export default function ProductBatchesModal({ product, open, onClose, onChanged 
                           />
                         </div>
                         <div className="field">
-                          <label>Référence</label>
+                          <label>Date de péremption</label>
+                          <input
+                            className="text-input"
+                            type="date"
+                            value={editForm.expiryDate}
+                            onChange={(e) => setEditForm((f) => ({ ...f, expiryDate: e.target.value }))}
+                          />
+                        </div>
+                        <div className="field">
+                          <label>Référence (facture / bon)</label>
                           <input
                             className="text-input"
                             value={editForm.reference}
                             onChange={(e) => setEditForm((f) => ({ ...f, reference: e.target.value }))}
+                          />
+                        </div>
+                        <div className="field">
+                          <label>Fournisseur</label>
+                          <input
+                            className="text-input"
+                            value={editForm.supplier}
+                            onChange={(e) => setEditForm((f) => ({ ...f, supplier: e.target.value }))}
                           />
                         </div>
                         <div className="batch-actions">
@@ -343,9 +357,18 @@ export default function ProductBatchesModal({ product, open, onClose, onChanged 
                           </div>
                           <div className="batch-item-meta mono">
                             {b.quantity} achetés · <b>{b.remainingQuantity} restants</b> ·{" "}
-                            {formatDA(b.unitCost)} DA/u ·{" "}
+                            {formatDA(b.unitCost)} DA / unité ·{" "}
                             <b>{formatDA(b.remainingValue)} DA</b>
                           </div>
+                          {b.supplier || b.expiryDate ? (
+                            <div className="batch-item-meta">
+                              {b.supplier ? <>Fournisseur : {b.supplier}</> : null}
+                              {b.supplier && b.expiryDate ? " · " : ""}
+                              {b.expiryDate
+                                ? <>Péremption : {new Date(b.expiryDate).toLocaleDateString("fr-FR")}</>
+                                : null}
+                            </div>
+                          ) : null}
                         </div>
                         <div className="batch-actions">
                           <button
@@ -384,7 +407,7 @@ export default function ProductBatchesModal({ product, open, onClose, onChanged 
           <span>
             Supprimer le lot du{" "}
             {new Date(deleteTarget.purchaseDate).toLocaleDateString("fr-FR")} (
-            {deleteTarget.quantity} u. à {formatDA(deleteTarget.unitCost)} DA) ?
+            {deleteTarget.quantity} unités à {formatDA(deleteTarget.unitCost)} DA) ?
           </span>
           <div className="batch-actions">
             <Button variant="danger" onClick={confirmDelete} disabled={saving}>

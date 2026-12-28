@@ -12,10 +12,11 @@ import {
   CATEGORIES,
   AVAILABILITY,
   CATEGORY_CODES,
-  CATEGORY_ART,
   PRODUCT_STOCKS,
 } from "@/lib/data";
 import { useStore } from "@/components/store";
+
+const today = () => new Date().toISOString().slice(0, 10);
 
 const EMPTY_FORM = {
   name: "",
@@ -25,6 +26,11 @@ const EMPTY_FORM = {
   stock: "Disponible",
   discount: "",
   maxOrder: "",
+  quantity: "",
+  unitCost: "",
+  expiryDate: "",
+  reference: "",
+  supplier: "",
 };
 
 export default function AdminProducts() {
@@ -42,6 +48,8 @@ export default function AdminProducts() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
+  const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState("");
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [batchesProduct, setBatchesProduct] = useState(null);
 
@@ -70,11 +78,13 @@ export default function AdminProducts() {
   const openCreate = () => {
     setForm(EMPTY_FORM);
     setEditingId(null);
+    setFormError("");
     setModalOpen(true);
   };
 
   const openEdit = (p) => {
     setForm({
+      ...EMPTY_FORM,
       name: p.name,
       detail: p.detail,
       category: p.category,
@@ -84,13 +94,31 @@ export default function AdminProducts() {
       maxOrder: p.maxOrder ? String(p.maxOrder) : "",
     });
     setEditingId(p.id);
+    setFormError("");
     setModalOpen(true);
   };
 
-  const canSave = form.name.trim().length > 0 && Number(form.price) > 0;
+  const canSave = (() => {
+    if (saving) return false;
+    if (!form.name.trim() || !form.detail.trim() || !(Number(form.price) > 0)) {
+      return false;
+    }
+    if (!editingId) {
+      const qty = Number(form.quantity);
+      if (!String(form.quantity).trim() || !Number.isInteger(qty) || qty < 1) {
+        return false;
+      }
+      const costRaw = String(form.unitCost).trim();
+      const cost = Number(costRaw);
+      if (costRaw === "" || !Number.isFinite(cost) || cost < 0) return false;
+    }
+    return true;
+  })();
 
-  const save = () => {
+  const save = async () => {
     if (!canSave) return;
+    setFormError("");
+    setSaving(true);
     const discountPct = Math.min(
       100,
       Math.max(0, Number.parseInt(form.discount, 10) || 0)
@@ -101,28 +129,51 @@ export default function AdminProducts() {
       category: form.category,
       price: Number(form.price),
       stock: form.stock,
-      discount: discountPct > 0 ? discountPct : undefined,
+      discount: discountPct,
       maxOrder:
         form.stock === "Stock limité"
           ? Math.max(1, Number.parseInt(form.maxOrder, 10) || 1)
           : undefined,
     };
-    if (editingId) {
-      updateProduct(editingId, payload);
-      showToast(`${payload.name} mis à jour`);
-    } else {
-      addProduct({ ...payload, art: CATEGORY_ART[payload.category] || "art-blue" });
-      showToast(`${payload.name} ajouté au catalogue`);
+    try {
+      if (editingId) {
+        await updateProduct(editingId, payload);
+        showToast(`${payload.name} mis à jour`);
+      } else {
+        await addProduct({
+          ...payload,
+          batch: {
+            quantity: Number(form.quantity),
+            unitCost: Number(form.unitCost),
+            purchaseDate: today(),
+            expiryDate: form.expiryDate || null,
+            reference: form.reference.trim(),
+            supplier: form.supplier.trim(),
+          },
+        });
+        showToast(`${payload.name} et son lot d'achat ajoutés au catalogue`);
+      }
+      setModalOpen(false);
+    } catch (e) {
+      setFormError(e.message || "Impossible d'enregistrer le produit.");
+    } finally {
+      setSaving(false);
     }
-    setModalOpen(false);
   };
 
   const confirmDelete = async () => {
-    if (!deleteTarget) return;
+    if (!deleteTarget || saving) return;
     const name = deleteTarget.name;
-    removeProduct(deleteTarget.id);
-    setDeleteTarget(null);
-    showToast(`${name} supprimé du catalogue`);
+    setSaving(true);
+    try {
+      await removeProduct(deleteTarget.id);
+      setDeleteTarget(null);
+      showToast(`${name} supprimé du catalogue`);
+    } catch (e) {
+      showToast(e.message || "Impossible de supprimer le produit.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -130,7 +181,7 @@ export default function AdminProducts() {
       <PageHeader
         eyebrow="Catalogue fournisseur"
         title="Produits"
-        description="Gérez les références, les prix et la disponibilité du catalogue Romepharm."
+        description="Ajoutez vos produits avec leur lot d'achat, gérez les prix et la disponibilité du catalogue Romepharm."
         action={
           <Button variant="primary" onClick={openCreate}>
             <Plus size={15} />
@@ -178,11 +229,11 @@ export default function AdminProducts() {
           <thead>
             <tr>
               <th>Produit</th>
-              <th>Cat.</th>
-              <th>Prix</th>
+              <th>Catégorie</th>
+              <th>Prix de vente</th>
               <th>Disponibilité</th>
-              <th>Qté max / client</th>
-              <th>Stock & lots</th>
+              <th>Quantité max / client</th>
+              <th>Stock &amp; lots</th>
               <th style={{ textAlign: "right" }}>Action</th>
             </tr>
           </thead>
@@ -202,7 +253,7 @@ export default function AdminProducts() {
                       {cat ? cat.code : p.category}
                     </span>
                   </td>
-                  <td data-label="Prix">
+                  <td data-label="Prix de vente">
                     <strong className="mono" style={{ color: "#b45309", fontSize: 12 }}>
                       {p.discount ? (
                         <>
@@ -227,7 +278,7 @@ export default function AdminProducts() {
                   <td data-label="Disponibilité">
                     <StockBadge stock={p.stock} />
                   </td>
-                  <td data-label="Qté max / client">
+                  <td data-label="Quantité max / client">
                     {p.stock === "Stock limité" ? (
                       <input
                         type="number"
@@ -253,8 +304,9 @@ export default function AdminProducts() {
                     >
                       <Layers size={13} />
                       <span>
-                        {(p.trackedStock || 0) + (p.untrackedStock || 0)} u. ·{" "}
-                        {p.batchCount || 0} lot{p.batchCount === 1 ? "" : "s"}
+                        {(p.trackedStock || 0) + (p.untrackedStock || 0)}{" "}
+                        {(p.trackedStock || 0) + (p.untrackedStock || 0) === 1 ? "unité" : "unités"}{" "}
+                        · {p.batchCount || 0} lot{(p.batchCount || 0) === 1 ? "" : "s"}
                       </span>
                       <strong className="mono">{formatDA(p.inventoryValue || 0)} DA</strong>
                     </button>
@@ -290,9 +342,20 @@ export default function AdminProducts() {
         onClose={() => setModalOpen(false)}
         title={editingId ? "Modifier le produit" : "Nouveau produit"}
       >
+        {formError ? (
+          <div className="form-alert" role="alert" style={{ marginBottom: 14 }}>
+            <span>{formError}</span>
+          </div>
+        ) : null}
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            save();
+          }}
+        >
         <div className="form-grid">
           <div className="field full">
-            <label htmlFor="pr-name">Désignation</label>
+            <label htmlFor="pr-name">Produit</label>
             <input
               id="pr-name"
               className="text-input"
@@ -311,6 +374,21 @@ export default function AdminProducts() {
               placeholder="Ex : Boîte de 8 comprimés"
             />
           </div>
+          {!editingId ? (
+            <div className="field">
+              <label htmlFor="pr-qty">Quantité</label>
+              <input
+                id="pr-qty"
+                className="text-input"
+                type="number"
+                min={1}
+                step={1}
+                value={form.quantity}
+                onChange={update("quantity")}
+                placeholder="Ex : 20"
+              />
+            </div>
+          ) : null}
           <div className="field">
             <label htmlFor="pr-category">Catégorie</label>
             <select
@@ -325,7 +403,7 @@ export default function AdminProducts() {
             </select>
           </div>
           <div className="field">
-            <label htmlFor="pr-price">Prix (DA)</label>
+            <label htmlFor="pr-price">Prix de vente (DA)</label>
             <input
               id="pr-price"
               className="text-input"
@@ -348,6 +426,21 @@ export default function AdminProducts() {
               ))}
             </select>
           </div>
+          {!editingId ? (
+            <div className="field">
+              <label htmlFor="pr-cost">Prix d'achat (DA)</label>
+              <input
+                id="pr-cost"
+                className="text-input"
+                type="number"
+                min={0}
+                step="0.01"
+                value={form.unitCost}
+                onChange={update("unitCost")}
+                placeholder="Ex : 450"
+              />
+            </div>
+          ) : null}
           <div className="field">
             <label htmlFor="pr-discount">Remise (%)</label>
             <input
@@ -361,6 +454,42 @@ export default function AdminProducts() {
               placeholder="0"
             />
           </div>
+          {!editingId ? (
+            <div className="field">
+              <label htmlFor="pr-expiry">Date de péremption</label>
+              <input
+                id="pr-expiry"
+                className="text-input"
+                type="date"
+                value={form.expiryDate}
+                onChange={update("expiryDate")}
+              />
+            </div>
+          ) : null}
+          {!editingId ? (
+            <div className="field">
+              <label htmlFor="pr-reference">Référence (facture / bon)</label>
+              <input
+                id="pr-reference"
+                className="text-input"
+                value={form.reference}
+                onChange={update("reference")}
+                placeholder="Ex : FAC-2026-14"
+              />
+            </div>
+          ) : null}
+          {!editingId ? (
+            <div className="field full">
+              <label htmlFor="pr-supplier">Fournisseur</label>
+              <input
+                id="pr-supplier"
+                className="text-input"
+                value={form.supplier}
+                onChange={update("supplier")}
+                placeholder="Nom du fournisseur"
+              />
+            </div>
+          ) : null}
           {form.stock === "Stock limité" && (
             <div className="field full">
               <label htmlFor="pr-max">Quantité maximale par client</label>
@@ -375,14 +504,20 @@ export default function AdminProducts() {
             </div>
           )}
         </div>
+        {!editingId ? (
+          <p className="muted-note" style={{ marginTop: 12 }}>
+            Le produit et son premier lot d'achat sont enregistrés ensemble.
+          </p>
+        ) : null}
         <div style={{ display: "flex", justifyContent: "flex-end", gap: 9, marginTop: 18, flexWrap: "wrap" }}>
-          <Button variant="secondary" onClick={() => setModalOpen(false)}>
+          <Button variant="secondary" onClick={() => setModalOpen(false)} disabled={saving}>
             Annuler
           </Button>
-          <Button onClick={save} disabled={!canSave}>
-            Enregistrer
+          <Button type="submit" disabled={!canSave}>
+            {saving ? "Enregistrement..." : "Enregistrer"}
           </Button>
         </div>
+        </form>
       </Modal>
 
       <Modal
