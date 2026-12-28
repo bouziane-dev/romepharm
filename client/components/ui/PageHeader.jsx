@@ -6,7 +6,7 @@ export default function PageHeader({ eyebrow, title, description, action }) {
         <h1 className="page-title">{title}</h1>
         {description ? <p className="page-description">{description}</p> : null}
       </div>
-      {action || null}
+      {action ? <div className="action">{action}</div> : null}
     </div>
   );
 }

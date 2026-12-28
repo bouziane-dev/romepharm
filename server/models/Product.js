@@ -41,6 +41,14 @@ const productSchema = new mongoose.Schema(
       type: Number,
       min: 1,
     },
+    // Stock already on hand before purchase batches were introduced. It has no
+    // recorded cost basis, so sales consuming it are flagged as unvalued COGS
+    // rather than silently reporting an inflated profit.
+    untrackedStock: {
+      type: Number,
+      min: 0,
+      default: 0,
+    },
   },
   { timestamps: true, toJSON: { virtuals: true }, toObject: { virtuals: true } }
 );

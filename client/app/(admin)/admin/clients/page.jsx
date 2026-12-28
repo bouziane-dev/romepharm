@@ -166,7 +166,7 @@ export default function AdminClients() {
                   </strong>
                 </td>
                 <td data-label="Dernière commande">{lastOrderFor(u)}</td>
-                <td>
+                <td data-label="Action">
                   <div style={{ display: "flex", gap: 6, justifyContent: "flex-end" }}>
                     <Link
                       href={`/admin/clients/${u.id}`}
@@ -192,7 +192,7 @@ export default function AdminClients() {
             ))}
             {list.length === 0 ? (
               <tr>
-                <td colSpan={6} style={{ textAlign: "center", padding: 24, color: "hsl(var(--muted-foreground))", fontSize: 13 }}>
+                <td colSpan={5} style={{ textAlign: "center", padding: 24, color: "hsl(var(--muted-foreground))", fontSize: 13 }}>
                   Aucun client trouvé
                 </td>
               </tr>
@@ -272,7 +272,7 @@ export default function AdminClients() {
             </select>
           </div>
         </div>
-        <div style={{ display: "flex", justifyContent: "flex-end", gap: 9, marginTop: 18 }}>
+        <div style={{ display: "flex", justifyContent: "flex-end", gap: 9, marginTop: 18, flexWrap: "wrap" }}>
           <Button variant="secondary" onClick={() => setModalOpen(false)}>
             Annuler
           </Button>

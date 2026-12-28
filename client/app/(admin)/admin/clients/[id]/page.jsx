@@ -268,6 +268,7 @@ export default function AdminClientDetail() {
             Aucune remise personnalisée : ce client utilise les remises du catalogue.
           </p>
         ) : (
+          <div style={{ overflowX: "auto" }}>
           <table className="data-table">
             <thead>
               <tr>
@@ -320,6 +321,7 @@ export default function AdminClientDetail() {
               })}
             </tbody>
           </table>
+          </div>
         )}
       </div>
 
@@ -374,7 +376,7 @@ export default function AdminClientDetail() {
       >
         {!revealed ? (
           <div style={{ textAlign: "center", padding: "4px 0 8px" }}>
-            <ShieldAlert size={30} color="hsl(var(--warning))" style={{ marginBottom: 10 }} />
+            <ShieldAlert size={30} color="#b45309" style={{ marginBottom: 10 }} />
             <p style={{ fontSize: 14, margin: 0 }}>
               {confirmStep === 0
                 ? "Réinitialiser le mot de passe de cet utilisateur ? Veuillez confirmer."
@@ -385,7 +387,7 @@ export default function AdminClientDetail() {
                 Cette opération est sensible.
               </p>
             ) : null}
-            <div style={{ display: "flex", justifyContent: "center", gap: 9, marginTop: 18 }}>
+            <div style={{ display: "flex", justifyContent: "center", gap: 9, marginTop: 18, flexWrap: "wrap" }}>
               <Button
                 variant="secondary"
                 onClick={() => {
@@ -412,9 +414,10 @@ export default function AdminClientDetail() {
             <p style={{ fontSize: 13, color: "hsl(var(--muted-foreground))", margin: "0 0 10px" }}>
               Ou réinitialisez avec un nouveau mot de passe :
             </p>
-            <div style={{ display: "flex", gap: 8 }}>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
               <input
                 className="text-input"
+                style={{ flex: "1 1 180px", minWidth: 0 }}
                 type="password"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}

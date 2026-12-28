@@ -16,6 +16,7 @@ const userRoutes = require("./routes/users");
 const siteSettingsRoutes = require("./routes/siteSettings");
 const clientRoutes = require("./routes/clients");
 const statsRoutes = require("./routes/stats");
+const purchaseRoutes = require("./routes/purchases");
 
 const NODE_ENV = process.env.NODE_ENV || "development";
 const isProduction = NODE_ENV === "production";
@@ -108,6 +109,7 @@ app.use("/api/users", userRoutes);
 app.use("/api/site-settings", siteSettingsRoutes);
 app.use("/api/clients", clientRoutes);
 app.use("/api/stats", statsRoutes);
+app.use("/api/purchases", purchaseRoutes);
 
 app.get("/", (_req, res) => {
   res.json({ message: "Romepharm API" });

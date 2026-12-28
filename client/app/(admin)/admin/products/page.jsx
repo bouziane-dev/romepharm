@@ -1,8 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Search, Plus, RotateCcw, Pencil, Trash2 } from "lucide-react";
+import { Search, Plus, RotateCcw, Pencil, Trash2, Layers } from "lucide-react";
 import PageHeader from "@/components/ui/PageHeader";
+import ProductBatchesModal from "@/components/products/ProductBatchesModal";
 import { StockBadge } from "@/components/ui/StatusBadge";
 import Button from "@/components/ui/Button";
 import Modal from "@/components/ui/Modal";
@@ -42,6 +43,7 @@ export default function AdminProducts() {
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [deleteTarget, setDeleteTarget] = useState(null);
+  const [batchesProduct, setBatchesProduct] = useState(null);
 
   const list = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -180,6 +182,7 @@ export default function AdminProducts() {
               <th>Prix</th>
               <th>Disponibilité</th>
               <th>Qté max / client</th>
+              <th>Stock & lots</th>
               <th style={{ textAlign: "right" }}>Action</th>
             </tr>
           </thead>
@@ -241,8 +244,23 @@ export default function AdminProducts() {
                       </span>
                     )}
                   </td>
+                  <td data-label="Stock & lots">
+                    <button
+                      type="button"
+                      className="stock-lot-trigger"
+                      onClick={() => setBatchesProduct(p)}
+                      title="Voir les lots d'achat et enregistrer un achat"
+                    >
+                      <Layers size={13} />
+                      <span>
+                        {(p.trackedStock || 0) + (p.untrackedStock || 0)} u. ·{" "}
+                        {p.batchCount || 0} lot{p.batchCount === 1 ? "" : "s"}
+                      </span>
+                      <strong className="mono">{formatDA(p.inventoryValue || 0)} DA</strong>
+                    </button>
+                  </td>
                   <td data-label="Action" style={{ textAlign: "right" }}>
-                    <div style={{ display: "inline-flex", gap: 8 }}>
+                    <div style={{ display: "inline-flex", gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
                       <Button
                         variant="secondary"
                         onClick={() => openEdit(p)}
@@ -357,7 +375,7 @@ export default function AdminProducts() {
             </div>
           )}
         </div>
-        <div style={{ display: "flex", justifyContent: "flex-end", gap: 9, marginTop: 18 }}>
+        <div style={{ display: "flex", justifyContent: "flex-end", gap: 9, marginTop: 18, flexWrap: "wrap" }}>
           <Button variant="secondary" onClick={() => setModalOpen(false)}>
             Annuler
           </Button>
@@ -379,7 +397,7 @@ export default function AdminProducts() {
           </strong>{" "}
           du catalogue ? Cette action est irréversible.
         </p>
-        <div style={{ display: "flex", justifyContent: "flex-end", gap: 9, marginTop: 18 }}>
+        <div style={{ display: "flex", justifyContent: "flex-end", gap: 9, marginTop: 18, flexWrap: "wrap" }}>
           <Button variant="secondary" onClick={() => setDeleteTarget(null)}>
             Annuler
           </Button>
@@ -389,6 +407,12 @@ export default function AdminProducts() {
           </Button>
         </div>
       </Modal>
+
+      <ProductBatchesModal
+        product={batchesProduct}
+        open={Boolean(batchesProduct)}
+        onClose={() => setBatchesProduct(null)}
+      />
     </>
   );
 }

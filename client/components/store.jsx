@@ -121,11 +121,10 @@ export function StoreProvider({ children }) {
   }, []);
 
   const logout = useCallback(() => {
-    if (apiAvailable) {
-      try {
-        api.auth.logout();
-      } catch {}
-    }
+    manualLoginRef.current = false;
+    try {
+      api.auth.logout();
+    } catch {}
     clearToken();
     window.localStorage.removeItem(KEYS.session);
     setCurrentUser(null);
@@ -133,7 +132,7 @@ export function StoreProvider({ children }) {
     setProducts([]);
     setOrders([]);
     setNotifications([]);
-  }, [apiAvailable]);
+  }, []);
 
   useEffect(() => {
     setCart(readStorage(KEYS.cart, []));
@@ -183,9 +182,11 @@ export function StoreProvider({ children }) {
         setNotifications(results[2]);
         setSiteSettings(results[3]);
         if (user.role === "admin") setUsers(results[4]);
-      } catch {
+      } catch (error) {
         if (!mountedRef.current) return;
-        if (!manualLoginRef.current) {
+        // Only clear the session when the token is actually rejected. Network
+        // hiccups or aborted requests during navigation must not log users out.
+        if (!manualLoginRef.current && (error?.status === 401 || error?.status === 403)) {
           logout();
         }
       } finally {
@@ -217,12 +218,27 @@ export function StoreProvider({ children }) {
   const maxPerBuyer = useCallback(
     (productId) => {
       const p = products.find((x) => x.id === productId);
-      return p && p.stock === "Stock limité" && p.maxOrder
-        ? p.maxOrder
-        : Infinity;
+      if (!p) return Infinity;
+      let cap = Infinity;
+      if (p.stock === "Stock limité" && p.maxOrder) cap = p.maxOrder;
+      if (p.availableStock !== null && p.availableStock !== undefined) {
+        cap = Math.min(cap, Math.max(0, p.availableStock));
+      }
+      return cap;
     },
     [products]
   );
+
+  const refreshProducts = useCallback(async () => {
+    if (!apiAvailable) return;
+    try {
+      const list = await api.products.list();
+      setProducts(list);
+      return list;
+    } catch {
+      return null;
+    }
+  }, [apiAvailable]);
 
   const updateMaxOrder = useCallback(
     async (id, value) => {
@@ -270,22 +286,28 @@ export function StoreProvider({ children }) {
   useEffect(() => {
     setCart((prev) => {
       let changed = false;
-      const next = prev.map((item) => {
-        const cap = maxPerBuyer(item.id);
-        const correct = CATEGORY_ART[item.category] || "art-blue";
-        const needsQty = item.quantity > cap;
-        const needsArt = item.art !== correct;
-        if (!needsQty && !needsArt) return item;
-        changed = true;
-        return { ...item, ...(needsQty ? { quantity: cap } : {}), ...(needsArt ? { art: correct } : {}) };
-      });
-      return changed ? next : prev;
+      const next = prev
+        .filter((item) => maxPerBuyer(item.id) >= 1)
+        .map((item) => {
+          const cap = maxPerBuyer(item.id);
+          const correct = CATEGORY_ART[item.category] || "art-blue";
+          const needsQty = item.quantity > cap;
+          const needsArt = item.art !== correct;
+          if (!needsQty && !needsArt) return item;
+          changed = true;
+          return { ...item, ...(needsQty ? { quantity: cap } : {}), ...(needsArt ? { art: correct } : {}) };
+        });
+      return changed || next.length !== prev.length ? next : prev;
     });
   }, [maxPerBuyer]);
 
   const addToCart = useCallback(
     (product, qty = 1) => {
       const cap = maxPerBuyer(product.id);
+      if (cap < 1 || product.stock === "En arrivée") {
+        showToast(`${product.name} : stock indisponible`);
+        return;
+      }
       const existing = cart.find((item) => item.id === product.id);
       const requested = (existing ? existing.quantity : 0) + qty;
       const finalQty = Math.min(requested, cap);
@@ -636,6 +658,7 @@ export function StoreProvider({ children }) {
         archiveOrder,
         removeOrder,
         products,
+        refreshProducts,
         updateMaxOrder,
         addProduct,
         updateProduct,

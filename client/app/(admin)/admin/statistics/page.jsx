@@ -85,7 +85,14 @@ const discounted = (line) => {
   return disc > 0 ? Math.round(base - (base * disc) / 100) : base;
 };
 
-const lineAmount = (line) => line.quantity * discounted(line);
+// Historical selling amount actually charged at sale time; fall back to the
+// catalogue price + discount for legacy orders created before cost tracking.
+const lineAmount = (line) =>
+  line.lineRevenue !== undefined && line.lineRevenue !== null
+    ? Number(line.lineRevenue) || 0
+    : line.quantity * discounted(line);
+
+const lineCost = (line) => Number(line.cogs) || 0;
 
 const TONE = {
   up: { icon: TrendingUp, cls: "insight-up", label: "Hausse" },
@@ -160,7 +167,7 @@ export default function AdminStatistics() {
         if (!hasCat) return false;
       }
       if (client !== "Tous") {
-        if (String(o.clientId) !== client && !o.lines?.some((l) => l.id === client)) return false;
+        if (String(o.clientId || "") !== String(client)) return false;
       }
       if (fromDate) {
         const fd = new Date(fromDate + "T00:00:00");
@@ -176,25 +183,42 @@ export default function AdminStatistics() {
 
   const breakdown = useMemo(() => {
     let revenue = 0;
+    let productRevenue = 0;
+    let cogs = 0;
+    let untrackedUnits = 0;
     let units = 0;
-    let count = filterOrders.length;
+    let count = 0;
     const statusBreakdown = {};
     const categoryBreakdown = {};
     const productBreakdown = {};
 
     for (const o of filterOrders) {
-      const amt = (Number(o.total) || 0) + (Number(o.deliveryPrice) || 0);
       statusBreakdown[o.status] = (statusBreakdown[o.status] || 0) + 1;
+      if (o.status === "Annulée") continue;
+      const amt = (Number(o.total) || 0) + (Number(o.deliveryPrice) || 0);
+      revenue += amt;
+      count += 1;
 
       for (const line of o.lines || []) {
         const amtLine = lineAmount(line);
-        revenue += amtLine;
+        const costLine = lineCost(line);
+        productRevenue += amtLine;
+        cogs += costLine;
+        untrackedUnits += Number(line.untrackedQuantity) || 0;
         units += Number(line.quantity) || 0;
         const cat = line.category || "Autre";
         categoryBreakdown[cat] = (categoryBreakdown[cat] || 0) + amtLine;
         const key = line.id || line.name;
-        productBreakdown[key] = productBreakdown[key] || { name: line.name, category: cat, revenue: 0, units: 0 };
+        productBreakdown[key] = productBreakdown[key] || {
+          id: line.id,
+          name: line.name,
+          category: cat,
+          revenue: 0,
+          cogs: 0,
+          units: 0,
+        };
         productBreakdown[key].revenue += amtLine;
+        productBreakdown[key].cogs += costLine;
         productBreakdown[key].units += Number(line.quantity) || 0;
       }
     }
@@ -202,7 +226,15 @@ export default function AdminStatistics() {
     const topProducts = Object.values(productBreakdown)
       .sort((a, b) => b.revenue - a.revenue)
       .slice(0, 5)
-      .map((p, i) => ({ rank: i + 1, ...p }));
+      .map((p, i) => ({ rank: i + 1, ...p, profit: p.revenue - p.cogs }));
+
+    const productMargins = Object.values(productBreakdown)
+      .map((p) => ({
+        ...p,
+        profit: p.revenue - p.cogs,
+        marginPct: p.revenue ? Math.round(((p.revenue - p.cogs) / p.revenue) * 1000) / 10 : 0,
+      }))
+      .sort((a, b) => b.profit - a.profit);
 
     const topCategories = Object.entries(categoryBreakdown)
       .map(([name, rev]) => ({ name, revenue: rev }))
@@ -210,10 +242,17 @@ export default function AdminStatistics() {
 
     return {
       revenue,
+      productRevenue,
+      deliveryRevenue: revenue - productRevenue,
+      cogs,
+      grossProfit: revenue - cogs,
+      marginPct: revenue ? Math.round(((revenue - cogs) / revenue) * 1000) / 10 : 0,
+      untrackedUnits,
       units,
       count,
       statusBreakdown,
       topProducts,
+      productMargins,
       topCategories,
       average: count ? Math.round(revenue / count) : 0,
     };
@@ -250,9 +289,15 @@ export default function AdminStatistics() {
         title="Statistiques"
         description="Vue approfondie de vos ventes, revenus et performances, filtrée selon vos besoins."
         action={
-          <Link href="/admin" className="button button-secondary">
-            Retour au dashboard
-          </Link>
+          <div className="header-actions">
+            <Link href="/admin/purchases" className="button button-secondary">
+              <Layers size={15} />
+              Achats & stocks
+            </Link>
+            <Link href="/admin" className="button button-ghost">
+              Retour au dashboard
+            </Link>
+          </div>
         }
       />
 
@@ -340,7 +385,97 @@ export default function AdminStatistics() {
             </div>
           </div>
 
-          <div className="stats-layout">
+          <div className="section-heading">
+            <div>
+              <h2>Rentabilité & coûts (FIFO)</h2>
+              <p>
+                Chiffre d'affaires au prix réellement facturé, coût d'achat des lots consommés et valeur du stock restant.
+              </p>
+            </div>
+            <Link href="/admin/purchases" className="auth-link">Gérer les achats →</Link>
+          </div>
+
+          <div className="stat-grid finance-grid">
+            <div className="surface stat-card">
+              <div className="stat-card-head">
+                <div className="stat-icon"><ShoppingBag size={18} /></div>
+              </div>
+              <div className="stat-value mono">{formatDA(breakdown.cogs)}</div>
+              <div className="stat-label">Coût d'achat des ventes (COGS)</div>
+            </div>
+            <div className="surface stat-card">
+              <div className="stat-card-head">
+                <div className="stat-icon green"><TrendingUp size={18} /></div>
+              </div>
+              <div className="stat-value mono">{formatDA(breakdown.grossProfit)}</div>
+              <div className="stat-label">Marge brute · {breakdown.marginPct} %</div>
+            </div>
+            <div className="surface stat-card">
+              <div className="stat-card-head">
+                <div className="stat-icon orange"><Layers size={18} /></div>
+              </div>
+              <div className="stat-value mono">{formatDA(server?.financial?.inventory?.value || 0)}</div>
+              <div className="stat-label">Valeur du stock restant</div>
+            </div>
+            <div className="surface stat-card">
+              <div className="stat-card-head">
+                <div className="stat-icon blue"><Euro size={18} /></div>
+              </div>
+              <div className="stat-value mono">{formatDA(breakdown.deliveryRevenue)}</div>
+              <div className="stat-label">Revenus de livraison</div>
+            </div>
+          </div>
+
+          {breakdown.untrackedUnits > 0 ? (
+            <div className="form-alert" role="status" style={{ marginTop: 14 }}>
+              <AlertTriangle size={15} />
+              <span>
+                {breakdown.untrackedUnits} unité(s) vendue(s) sur cette période sans coût d'achat enregistré (stock historique). La marge brute est donc surestimée tant que ces unités ne sont pas valorisées.
+              </span>
+            </div>
+          ) : null}
+
+          <section className="surface table-surface" style={{ marginTop: 18 }}>
+            <div className="order-card-head" style={{ padding: "18px 20px 0" }}>
+              <div>
+                <h3 className="order-card-title">Rentabilité par produit</h3>
+                <p className="order-card-sub">
+                  Revenu réel, coût FIFO et marge sur les commandes filtrées.
+                </p>
+              </div>
+            </div>
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Produit</th>
+                  <th>Unités</th>
+                  <th style={{ textAlign: "right" }}>Revenu</th>
+                  <th style={{ textAlign: "right" }}>Coût d'achat</th>
+                  <th style={{ textAlign: "right" }}>Marge brute</th>
+                  <th style={{ textAlign: "right" }}>Marge %</th>
+                </tr>
+              </thead>
+              <tbody>
+                {breakdown.productMargins.map((p) => (
+                  <tr key={p.id || p.name}>
+                    <td data-label="Produit"><strong>{p.name}</strong></td>
+                    <td data-label="Unités" className="mono">{p.units}</td>
+                    <td data-label="Revenu" className="mono" style={{ textAlign: "right" }}>{formatDA(p.revenue)} DA</td>
+                    <td data-label="Coût d'achat" className="mono" style={{ textAlign: "right" }}>{formatDA(p.cogs)} DA</td>
+                    <td data-label="Marge brute" className="mono" style={{ textAlign: "right" }}><strong>{formatDA(p.profit)} DA</strong></td>
+                    <td data-label="Marge %" className="mono" style={{ textAlign: "right" }}>{p.marginPct} %</td>
+                  </tr>
+                ))}
+                {!breakdown.productMargins.length ? (
+                  <tr>
+                    <td colSpan={6} className="empty-cell">Aucune vente sur cette sélection.</td>
+                  </tr>
+                ) : null}
+              </tbody>
+            </table>
+          </section>
+
+          <div className="stats-layout" style={{ marginTop: 18 }}>
             <section className="surface admin-card">
               <h2 className="order-card-title">Répartition par statut</h2>
               <div style={{ marginTop: 14 }}>

@@ -18,8 +18,8 @@ export default function NotificationDropdown({ open, onToggle, onClose }) {
         onClose();
       }
     };
-    document.addEventListener("mousedown", onClickOutside);
-    return () => document.removeEventListener("mousedown", onClickOutside);
+    document.addEventListener("pointerdown", onClickOutside);
+    return () => document.removeEventListener("pointerdown", onClickOutside);
   }, [open, onClose]);
 
   const recent = notifications.slice(0, 4);

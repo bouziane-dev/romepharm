@@ -178,7 +178,7 @@ export default function ProfilePage() {
             <input id="pf-address" className="text-input" value={form.address} onChange={update("address")} />
           </div>
         </div>
-        <div style={{ display: "flex", justifyContent: "flex-end", gap: 9, marginTop: 18 }}>
+        <div style={{ display: "flex", justifyContent: "flex-end", gap: 9, marginTop: 18, flexWrap: "wrap" }}>
           <Button variant="secondary" onClick={() => setEditOpen(false)}>
             Annuler
           </Button>

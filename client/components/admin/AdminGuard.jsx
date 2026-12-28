@@ -7,16 +7,16 @@ import PageHeader from "@/components/ui/PageHeader";
 
 export default function AdminGuard({ children }) {
   const router = useRouter();
-  const { hydrated, currentUser } = useStore();
+  const { hydrated, sessionChecked, currentUser } = useStore();
 
   useEffect(() => {
-    if (!hydrated) return;
+    if (!hydrated || !sessionChecked) return;
     if (!currentUser || currentUser.role !== "admin") {
       router.replace("/login");
     }
-  }, [hydrated, currentUser, router]);
+  }, [hydrated, sessionChecked, currentUser, router]);
 
-  if (!hydrated) return null;
+  if (!hydrated || !sessionChecked) return null;
 
   if (!currentUser || currentUser.role !== "admin") {
     return null;

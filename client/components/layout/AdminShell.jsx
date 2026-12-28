@@ -7,6 +7,7 @@ import {
   LayoutDashboard,
   Boxes,
   Package,
+  Layers,
   Users,
   Globe,
   BarChart3,
@@ -14,6 +15,7 @@ import {
   ChevronRight,
   ChevronDown,
   User,
+  Check,
 } from "lucide-react";
 import Brand from "./Brand";
 import NotificationDropdown from "@/components/notifications/NotificationDropdown";
@@ -22,16 +24,27 @@ import { useStore } from "@/components/store";
 const ADMIN_NAV = [
   { href: "/admin", label: "Dashboard", icon: LayoutDashboard, exact: true },
   { href: "/admin/products", label: "Produits", icon: Boxes },
+  { href: "/admin/purchases", label: "Achats & stocks", icon: Layers },
   { href: "/admin/orders", label: "Commandes", icon: Package },
   { href: "/admin/clients", label: "Clients", icon: Users },
   { href: "/admin/statistics", label: "Statistiques", icon: BarChart3 },
   { href: "/admin/site", label: "Éditer le site", icon: Globe },
 ];
 
+const ADMIN_MOBILE_NAV = [
+  { href: "/admin", label: "Accueil", icon: LayoutDashboard, exact: true },
+  { href: "/admin/products", label: "Produits", icon: Boxes },
+  { href: "/admin/purchases", label: "Achats", icon: Layers },
+  { href: "/admin/orders", label: "Commandes", icon: Package },
+  { href: "/admin/clients", label: "Clients", icon: Users },
+  { href: "/admin/statistics", label: "Stats", icon: BarChart3 },
+  { href: "/admin/site", label: "Site", icon: Globe },
+];
+
 export default function AdminShell({ children }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { logout } = useStore();
+  const { logout, toast } = useStore();
   const [userOpen, setUserOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const userRef = useRef(null);
@@ -48,8 +61,8 @@ export default function AdminShell({ children }) {
         setUserOpen(false);
       }
     };
-    document.addEventListener("mousedown", onClickOutside);
-    return () => document.removeEventListener("mousedown", onClickOutside);
+    document.addEventListener("pointerdown", onClickOutside);
+    return () => document.removeEventListener("pointerdown", onClickOutside);
   }, [userOpen]);
 
   let adminName = "Admin";
@@ -160,6 +173,28 @@ export default function AdminShell({ children }) {
           <main className="main">{children}</main>
         </div>
       </div>
+      <nav className="mobile-menu admin-mobile-menu" aria-label="Navigation administration mobile">
+        {ADMIN_MOBILE_NAV.map((item) => {
+          const active = item.exact ? pathname === item.href : pathname.startsWith(item.href);
+          const Icon = item.icon;
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              className={`nav-link ${active ? "active" : ""}`}
+            >
+              <Icon size={17} />
+              <span>{item.label}</span>
+            </Link>
+          );
+        })}
+      </nav>
+      {toast ? (
+        <div className="toast" data-testid="toast-feedback">
+          <Check size={16} color="hsl(var(--accent))" />
+          {toast}
+        </div>
+      ) : null}
     </div>
   );
 }

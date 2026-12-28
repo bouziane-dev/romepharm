@@ -47,7 +47,7 @@ export default function OrderDetailPage({ params }) {
             eyebrow={`Commande ${order.id}`}
             title="Détail de la commande"
             action={
-              <div style={{ display: "flex", gap: 9 }}>
+              <div className="header-actions" style={{ justifyContent: "flex-end" }}>
                 <Link href={`/orders/${encodeURIComponent(order.id)}/facture`} className="button button-primary" data-testid="link-invoice">
                   <Printer size={15} />
                   Imprimer la facture
@@ -89,20 +89,24 @@ export default function OrderDetailPage({ params }) {
           <section className="surface order-card" style={{ marginTop: 18 }}>
             <h2 className="order-card-title">Articles commandés</h2>
             <div className="order-lines">
-              {order.lines.map((line) => (
-                <div key={line.id} className="order-line">
-                  <div style={{ minWidth: 0 }}>
-                    <b>{line.quantity} × </b>
-                    <span>{line.name}</span>
-                    <span style={{ display: "block", fontSize: 10, color: "hsl(var(--muted-foreground))", marginTop: 2 }}>
-                      {line.detail} — {formatDA(discountedPrice(line))} / u
-                    </span>
+              {order.lines.map((line) => {
+                const unitPrice = line.unitSellingPrice ?? discountedPrice(line);
+                const amount = line.lineRevenue ?? unitPrice * line.quantity;
+                return (
+                  <div key={line.id} className="order-line">
+                    <div style={{ minWidth: 0 }}>
+                      <b>{line.quantity} × </b>
+                      <span>{line.name}</span>
+                      <span style={{ display: "block", fontSize: 10, color: "hsl(var(--muted-foreground))", marginTop: 2 }}>
+                        {line.detail} — {formatDA(unitPrice)} / u
+                      </span>
+                    </div>
+                    <strong className="mono" style={{ whiteSpace: "nowrap", fontSize: 10 }}>
+                      {formatDA(amount)}
+                    </strong>
                   </div>
-                  <strong className="mono" style={{ whiteSpace: "nowrap", fontSize: 10 }}>
-                    {formatDA(discountedPrice(line) * line.quantity)}
-                  </strong>
-                </div>
-              ))}
+                );
+              })}
             </div>
             <div className="summary-list" style={{ marginTop: 20 }}>
               <div className="summary-row">
@@ -130,7 +134,7 @@ export default function OrderDetailPage({ params }) {
               <p style={{ fontSize: 11, color: "hsl(var(--muted-foreground))", marginTop: 6 }}>
                 Confirmez que la commande est bien arrivée dans votre officine.
               </p>
-              <div style={{ display: "flex", gap: 9, marginTop: 14 }}>
+              <div style={{ display: "flex", gap: 9, marginTop: 14, flexWrap: "wrap" }}>
                 <Button
                   onClick={async () => {
                     setConfirming(true);

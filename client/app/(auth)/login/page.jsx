@@ -26,10 +26,11 @@ export default function LoginPage() {
   const [remember, setRemember] = useState(true);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-  const [brandClicks, setBrandClicks] = useState(0);
   const [showAdmin, setShowAdmin] = useState(false);
   const clickTimerRef = useRef(null);
+  const brandTapsRef = useRef(0);
   const attemptingRef = useRef(false);
+  const lastTouchRef = useRef(0);
 
   useEffect(() => {
     if (!hydrated || !sessionChecked) return;
@@ -39,27 +40,43 @@ export default function LoginPage() {
     }
   }, [hydrated, sessionChecked, currentUser, router]);
 
-  const onBrandClick = (e) => {
-    e.preventDefault();
+  const registerBrandTap = () => {
+    if (showAdmin) return;
 
     if (clickTimerRef.current) {
       clearTimeout(clickTimerRef.current);
       clickTimerRef.current = null;
     }
 
-    setBrandClicks((prev) => {
-      const next = prev + 1;
-      if (next >= 3) {
-        setShowAdmin(true);
-        return 0;
-      }
-      return next;
-    });
+    brandTapsRef.current += 1;
+    if (brandTapsRef.current >= 3) {
+      brandTapsRef.current = 0;
+      setShowAdmin(true);
+      return;
+    }
 
+    clearTimeout(clickTimerRef.current);
     clickTimerRef.current = setTimeout(() => {
-      setBrandClicks(0);
+      brandTapsRef.current = 0;
+      clickTimerRef.current = null;
     }, 1500);
   };
+
+  // Touch fires touchend followed by a synthetic click; ignore the duplicate
+  // while keeping the desktop click path intact.
+  const onBrandClick = (e) => {
+    e.preventDefault();
+    if (Date.now() - lastTouchRef.current < 800) return;
+    registerBrandTap();
+  };
+
+  const onBrandTouchEnd = (e) => {
+    e.preventDefault();
+    lastTouchRef.current = Date.now();
+    registerBrandTap();
+  };
+
+  useEffect(() => () => clearTimeout(clickTimerRef.current), []);
 
   const submit = async (e) => {
     e.preventDefault();
@@ -67,8 +84,8 @@ export default function LoginPage() {
       setError("Veuillez saisir un nom d'utilisateur.");
       return;
     }
-    if (password.length < 6) {
-      setError("Votre mot de passe doit contenir au moins 6 caractères.");
+    if (password.length < 8) {
+      setError("Votre mot de passe doit contenir au moins 8 caractères.");
       return;
     }
 
@@ -106,6 +123,7 @@ export default function LoginPage() {
             href="/"
             className="brand"
             onClick={onBrandClick}
+            onTouchEnd={onBrandTouchEnd}
             data-testid="link-auth-logo"
           >
             <BrandMark />
@@ -158,6 +176,21 @@ Tout ce dont votre pharmacie a besoin, en quelques clics.
         </aside>
 
         <div className="auth-main">
+          <Link
+            href="/"
+            className="brand auth-mobile-brand"
+            onClick={onBrandClick}
+            onTouchEnd={onBrandTouchEnd}
+            data-testid="link-auth-logo-mobile"
+            aria-label="Romepharm"
+          >
+            <BrandMark />
+            <div className="brand-copy">
+              <div className="brand-name">Romepharm</div>
+              <div className="brand-sub">Parapharmacie</div>
+            </div>
+          </Link>
+
           <form className="auth-form" onSubmit={submit}>
             <div className="eyebrow">Espace client</div>
             <h1 className="auth-form-title">Connexion</h1>

@@ -4,7 +4,7 @@ import { NavLink, CLIENT_NAV } from "./Sidebar";
 
 export default function MobileMenu({ onNavigate }) {
   const items = CLIENT_NAV.filter((item) =>
-    ["/", "/cart", "/orders", "/notifications", "/profile"].includes(item.href)
+    ["/", "/cart", "/orders", "/notifications", "/profile", "/contact"].includes(item.href)
   );
 
   return (

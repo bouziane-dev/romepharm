@@ -3,6 +3,7 @@ const Product = require("../models/Product");
 const Notification = require("../models/Notification");
 const User = require("../models/User");
 const { escapeRegExp } = require("../utils/validation");
+const { allocateFifo, restoreFifo, restoreOrderStock, getInventorySummary } = require("../utils/inventory");
 
 const generateOrderNumber = () => {
   const num = Math.floor(6000 + Math.random() * 3000);
@@ -78,9 +79,10 @@ exports.create = async (req, res, next) => {
     }
 
     const productIds = lines.map((l) => l.id && l.id.toString());
-    const [products, buyer] = await Promise.all([
+    const [products, buyer, inventory] = await Promise.all([
       Product.find({ _id: { $in: productIds } }),
       User.findById(req.user._id).select("productDiscounts"),
+      getInventorySummary(),
     ]);
     const productMap = new Map(products.map((p) => [p._id.toString(), p]));
     const overrides = new Map(
@@ -88,12 +90,14 @@ exports.create = async (req, res, next) => {
     );
 
     let total = 0;
+    const requestedByProduct = new Map();
     const validLines = lines.map((line) => {
       const quantity = Number(line.quantity);
-      if (!quantity || quantity < 1) {
-        throw Object.assign(new Error("La quantité d'un article doit être supérieure à 0."), {
-          status: 400,
-        });
+      if (!Number.isInteger(quantity) || quantity < 1) {
+        throw Object.assign(
+          new Error("La quantité d'un article doit être un entier supérieur à 0."),
+          { status: 400 }
+        );
       }
 
       const product = productMap.get(String(line.id || "").toString());
@@ -125,10 +129,14 @@ exports.create = async (req, res, next) => {
       const override = overrides.get(product._id.toString());
       const discount = override !== undefined ? override : Number(product.discount) || 0;
       const unit = discount > 0 && discount < 100 ? price - (price * discount) / 100 : price;
-      total += Math.round(unit * quantityCap);
+      const lineRevenue = Math.round(unit * quantityCap);
+      total += lineRevenue;
+
+      const key = product._id.toString();
+      requestedByProduct.set(key, (requestedByProduct.get(key) || 0) + quantityCap);
 
       return {
-        id: product._id.toString(),
+        id: key,
         name: product.name,
         detail: product.detail,
         category: product.category,
@@ -138,6 +146,11 @@ exports.create = async (req, res, next) => {
         art: product.art,
         stock: product.stock,
         maxOrder: product.maxOrder,
+        unitSellingPrice: unit,
+        lineRevenue,
+        cogs: 0,
+        untrackedQuantity: quantityCap,
+        costAllocations: [],
       };
     });
 
@@ -145,42 +158,113 @@ exports.create = async (req, res, next) => {
       return res.status(400).json({ message: "Le total de la commande est invalide." });
     }
 
-    const order = await Order.create({
-      orderNumber: generateOrderNumber(),
-      total,
-      delivery: delivery || "livraison",
-      notes,
-      lines: validLines,
-      clientId: req.user._id,
-      idempotencyKey: idempotencyKey || undefined,
-      eta: "Livraison estimée sous 24 h",
-      statusHistory: [
-        {
-          status: "En attente",
-          at: new Date(),
-          note: "Commande enregistrée",
-        },
-      ],
-    });
+    // Only enforce a numeric ceiling once stock has actually been inventoried
+    // via purchase batches or legacy stock. Legacy products with no stock
+    // history keep working exactly as before (unvalued cost).
+    for (const [productId, requested] of requestedByProduct.entries()) {
+      const inv = inventory.byProduct.get(productId);
+      if (!inv || (inv.batchCount === 0 && inv.untrackedStock === 0)) continue;
+      const available = inv.trackedStock + inv.untrackedStock;
+      if (requested > available) {
+        const product = productMap.get(productId);
+        throw Object.assign(
+          new Error(
+            `Stock insuffisant pour "${product?.name || "un article"}" : ${available} unité(s) disponible(s) pour ${requested} demandée(s).`
+          ),
+          { status: 400 }
+        );
+      }
+    }
 
-    await Notification.create({
-      type: "order",
-      title: `Commande ${order.orderNumber} reçue`,
-      message: "Votre commande a bien été enregistrée et est en attente de confirmation.",
-      time: "À l'instant",
-      userId: req.user._id,
-    });
+    // FIFO cost allocation. Compensate already-consumed batches if a later
+    // allocation fails (or a tracked product turns out to be short due to a
+    // concurrent order) so inventory never drifts.
+    const allocatedLines = [];
+    const rollbackAllocatedLines = async () => {
+      for (const line of allocatedLines) {
+        try {
+          await restoreFifo(line);
+        } catch {}
+      }
+    };
 
-    const admins = await User.find({ role: "admin" });
-    await Notification.create(
-      admins.map((a) => ({
+    try {
+      for (const line of validLines) {
+        const inv = inventory.byProduct.get(line.id);
+        const isTracked = !!(inv && (inv.batchCount > 0 || inv.untrackedStock > 0));
+        const result = await allocateFifo(line.id, line.quantity);
+        line.cogs = result.cogs;
+        line.untrackedQuantity = result.untrackedQuantity;
+        line.legacyConsumed = result.legacyConsumed;
+        line.costAllocations = result.allocations;
+        allocatedLines.push(line);
+        if (isTracked && result.unfilled > 0) {
+          const product = productMap.get(line.id);
+          const available = line.quantity - result.unfilled;
+          throw Object.assign(
+            new Error(
+              `Stock insuffisant pour "${product?.name || "un article"}" : ${available} unité(s) disponible(s) pour ${line.quantity} demandée(s).`
+            ),
+            { status: 400 }
+          );
+        }
+      }
+    } catch (error) {
+      await rollbackAllocatedLines();
+      throw error;
+    }
+
+    let order;
+    try {
+      order = await Order.create({
+        orderNumber: generateOrderNumber(),
+        total,
+        delivery: delivery || "livraison",
+        notes,
+        lines: validLines,
+        clientId: req.user._id,
+        idempotencyKey: idempotencyKey || undefined,
+        eta: "Livraison estimée sous 24 h",
+        statusHistory: [
+          {
+            status: "En attente",
+            at: new Date(),
+            note: "Commande enregistrée",
+          },
+        ],
+      });
+    } catch (error) {
+      // The order was not persisted: give the reserved stock back.
+      await rollbackAllocatedLines();
+      throw error;
+    }
+
+    // Notifications are best-effort; a notification failure must not hide an
+    // order that has already been created and whose stock is now committed.
+    try {
+      await Notification.create({
         type: "order",
-        title: `Nouvelle commande ${order.orderNumber}`,
-        message: `${req.user.name} a passé une commande en attente de confirmation.`,
+        title: `Commande ${order.orderNumber} reçue`,
+        message: "Votre commande a bien été enregistrée et est en attente de confirmation.",
         time: "À l'instant",
-        userId: a._id,
-      }))
-    );
+        userId: req.user._id,
+      });
+
+      const admins = await User.find({ role: "admin" }).select("_id").lean();
+      if (admins.length) {
+        await Notification.insertMany(
+          admins.map((a) => ({
+            type: "order",
+            title: `Nouvelle commande ${order.orderNumber}`,
+            message: `${req.user.name} a passé une commande en attente de confirmation.`,
+            time: "À l'instant",
+            userId: a._id,
+          }))
+        );
+      }
+    } catch (notificationError) {
+      console.error("Order notifications failed:", notificationError);
+    }
 
     res.status(201).json(order);
   } catch (error) {
@@ -233,6 +317,7 @@ exports.cancel = async (req, res, next) => {
       return res.status(400).json({ message: `Impossible d'annuler une commande en statut "${order.status}".` });
     }
 
+    await restoreOrderStock(order);
     order.status = "Annulée";
     order.statusHistory.push({
       status: "Annulée",
@@ -335,6 +420,7 @@ exports.remove = async (req, res, next) => {
       return res.status(404).json({ message: "Commande introuvable." });
     }
 
+    await restoreOrderStock(order);
     await order.deleteOne();
 
     await Notification.deleteMany({

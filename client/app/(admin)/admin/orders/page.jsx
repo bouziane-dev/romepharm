@@ -135,7 +135,9 @@ export default function AdminOrders() {
                       display: "inline-flex",
                       alignItems: "center",
                       justifyContent: "flex-end",
+                      flexWrap: "wrap",
                       gap: 7,
+                      maxWidth: "100%",
                     }}
                   >
                     <Link
@@ -220,7 +222,7 @@ export default function AdminOrders() {
         title="Supprimer la commande"
       >
         <div style={{ textAlign: "center", padding: "4px 0 8px" }}>
-          <ShieldAlert size={30} color="hsl(var(--warning))" style={{ marginBottom: 10 }} />
+          <ShieldAlert size={30} color="#b45309" style={{ marginBottom: 10 }} />
           <p style={{ fontSize: 14, margin: 0 }}>
             {confirmStep === 0
               ? `Supprimer définitivement la commande ${deleteTarget?.id} ?`
@@ -231,7 +233,7 @@ export default function AdminOrders() {
               Cette action est irréversible.
             </p>
           ) : null}
-          <div style={{ display: "flex", justifyContent: "center", gap: 9, marginTop: 18 }}>
+          <div style={{ display: "flex", justifyContent: "center", gap: 9, marginTop: 18, flexWrap: "wrap" }}>
             <Button
               variant="secondary"
               onClick={() => {

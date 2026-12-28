@@ -46,7 +46,7 @@ export default function InvoicePage({ params }) {
 
   return (
     <>
-      <div className="no-print" style={{ display: "flex", justifyContent: "flex-end", gap: 9, marginBottom: 16 }}>
+      <div className="header-actions no-print" style={{ justifyContent: "flex-end", marginBottom: 16 }}>
         <Link href={`/orders/${encodeURIComponent(order.id)}`} className="button button-secondary">
           <ArrowLeft size={15} />
           Retour à la commande
@@ -101,6 +101,7 @@ export default function InvoicePage({ params }) {
           </div>
         </div>
 
+        <div style={{ overflowX: "auto" }}>
         <table className="invoice-lines">
           <thead>
             <tr>
@@ -111,33 +112,38 @@ export default function InvoicePage({ params }) {
             </tr>
           </thead>
           <tbody>
-            {order.lines.map((line) => (
-              <tr key={line.id}>
-                <td>
-                  <strong>{line.name}</strong>
-                  <span style={{ display: "block", fontSize: 10, color: "hsl(var(--muted-foreground))" }}>
-                    {line.detail}
-                  </span>
-                </td>
-                <td>{line.quantity}</td>
-                <td>
-                  {formatDA(discountedPrice(line))}
-                  {line.discount ? (
-                    <span
-                      className="mono"
-                      style={{ display: "block", fontSize: 9, color: "#256b4f", fontWeight: 700 }}
-                    >
-                      Remise -{line.discount}%
+            {order.lines.map((line) => {
+              const unitPrice = line.unitSellingPrice ?? discountedPrice(line);
+              const amount = line.lineRevenue ?? unitPrice * line.quantity;
+              return (
+                <tr key={line.id}>
+                  <td>
+                    <strong>{line.name}</strong>
+                    <span style={{ display: "block", fontSize: 10, color: "hsl(var(--muted-foreground))" }}>
+                      {line.detail}
                     </span>
-                  ) : null}
-                </td>
-                <td style={{ textAlign: "right" }} className="mono">
-                  {formatDA(discountedPrice(line) * line.quantity)}
-                </td>
-              </tr>
-            ))}
+                  </td>
+                  <td>{line.quantity}</td>
+                  <td>
+                    {formatDA(unitPrice)}
+                    {line.discount ? (
+                      <span
+                        className="mono"
+                        style={{ display: "block", fontSize: 9, color: "#256b4f", fontWeight: 700 }}
+                      >
+                        Remise -{line.discount}%
+                      </span>
+                    ) : null}
+                  </td>
+                  <td style={{ textAlign: "right" }} className="mono">
+                    {formatDA(amount)}
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
+        </div>
 
         <div className="summary-list invoice-totals">
           <div className="summary-row">

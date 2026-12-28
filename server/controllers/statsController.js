@@ -2,6 +2,7 @@ const Order = require("../models/Order");
 const Product = require("../models/Product");
 const User = require("../models/User");
 const Client = require("../models/Client");
+const { getInventorySummary } = require("../utils/inventory");
 
 const startOfDay = (d) => {
   const x = new Date(d);
@@ -43,6 +44,48 @@ const isSameYear = (a, b) => a.getFullYear() === b.getFullYear();
 
 const orderTotal = (o) => (Number(o.total) || 0) + (Number(o.deliveryPrice) || 0);
 
+// Historical sale amount of an order line: prefer the price actually charged
+// at sale time, falling back to catalogue-price + discount for legacy orders.
+const lineSelling = (line) => {
+  const q = Number(line.quantity) || 0;
+  if (line.lineRevenue !== undefined && line.lineRevenue !== null) {
+    return Number(line.lineRevenue) || 0;
+  }
+  return discounted(line) * q;
+};
+
+const lineCogs = (line) => Number(line.cogs) || 0;
+
+const financialFor = (orderList) => {
+  const valid = orderList.filter((o) => o.status !== "Annulée");
+  let revenue = 0;
+  let productRevenue = 0;
+  let cogs = 0;
+  let untrackedUnits = 0;
+  let untrackedCostLines = 0;
+  for (const o of valid) {
+    revenue += orderTotal(o);
+    for (const line of o.lines || []) {
+      productRevenue += lineSelling(line);
+      cogs += lineCogs(line);
+      untrackedUnits += Number(line.untrackedQuantity) || 0;
+      if (line.cogs === undefined || line.cogs === null) untrackedCostLines += 1;
+    }
+  }
+  const grossProfit = revenue - cogs;
+  return {
+    revenue: formatDA(revenue),
+    productRevenue: formatDA(productRevenue),
+    deliveryRevenue: formatDA(revenue - productRevenue),
+    cogs: formatDA(cogs),
+    grossProfit: formatDA(grossProfit),
+    marginPct: revenue ? Math.round((grossProfit / revenue) * 1000) / 10 : 0,
+    untrackedUnits: Math.round(untrackedUnits),
+    untrackedCostLines,
+    orderCount: valid.length,
+  };
+};
+
 const pct = (cur, prev) => {
   if (!prev) return null;
   return Math.round(((cur - prev) / prev) * 1000) / 10;
@@ -50,10 +93,13 @@ const pct = (cur, prev) => {
 
 exports.getOverview = async (req, res, next) => {
   try {
-    const orders = await Order.find({}).lean();
-    const products = await Product.find({}).lean();
-    const users = await User.find({}).lean();
-    const clients = await Client.find({}).lean();
+    const [orders, products, users, clients, inventory] = await Promise.all([
+      Order.find({}).lean(),
+      Product.find({}).lean(),
+      User.find({}).lean(),
+      Client.find({}).lean(),
+      getInventorySummary(),
+    ]);
 
     const now = new Date();
     const today = startOfDay(now);
@@ -183,7 +229,8 @@ exports.getOverview = async (req, res, next) => {
         const existing = productMap.get(key);
         if (existing) {
           existing.units += q;
-          existing.revenue += discounted(line) * q;
+          existing.revenue += lineSelling(line);
+          existing.cogs += lineCogs(line);
           existing.orders += 1;
         } else {
           productMap.set(key, {
@@ -191,7 +238,8 @@ exports.getOverview = async (req, res, next) => {
             name: line.name,
             category: line.category,
             units: q,
-            revenue: discounted(line) * q,
+            revenue: lineSelling(line),
+            cogs: lineCogs(line),
             orders: 1,
           });
         }
@@ -200,7 +248,14 @@ exports.getOverview = async (req, res, next) => {
     const topProducts = [...productMap.values()]
       .sort((a, b) => b.revenue - a.revenue)
       .slice(0, 5)
-      .map((p, i) => ({ rank: i + 1, ...p }));
+      .map((p, i) => ({
+        rank: i + 1,
+        ...p,
+        revenue: formatDA(p.revenue),
+        cogs: formatDA(p.cogs),
+        profit: formatDA(p.revenue - p.cogs),
+        marginPct: p.revenue ? Math.round(((p.revenue - p.cogs) / p.revenue) * 1000) / 10 : 0,
+      }));
 
     const categoryMap = new Map();
     for (const o of periodOrders) {
@@ -210,13 +265,15 @@ exports.getOverview = async (req, res, next) => {
         const existing = categoryMap.get(cat);
         if (existing) {
           existing.units += q;
-          existing.revenue += discounted(line) * q;
+          existing.revenue += lineSelling(line);
+          existing.cogs += lineCogs(line);
           existing.orders += 1;
         } else {
           categoryMap.set(cat, {
             category: cat,
             units: q,
-            revenue: discounted(line) * q,
+            revenue: lineSelling(line),
+            cogs: lineCogs(line),
             orders: 1,
           });
         }
@@ -317,7 +374,62 @@ exports.getOverview = async (req, res, next) => {
       .filter((s) => s.status !== "Annulée")
       .reduce((m, s) => ({ ...m, [s.status]: countTotal ? Math.round((s.count / countTotal) * 1000) / 10 : 0 }), {});
 
+    // ---- Profitability by product (all non-cancelled orders) ----------------
+    const marginMap = new Map();
+    for (const o of validOrders) {
+      for (const line of o.lines || []) {
+        const key = line.id || line.name;
+        const entry = marginMap.get(key) || {
+          id: line.id,
+          name: line.name,
+          units: 0,
+          revenue: 0,
+          cogs: 0,
+        };
+        entry.units += Number(line.quantity) || 0;
+        entry.revenue += lineSelling(line);
+        entry.cogs += lineCogs(line);
+        marginMap.set(key, entry);
+      }
+    }
+    const productMargins = [...marginMap.values()]
+      .map((p) => ({
+        ...p,
+        revenue: formatDA(p.revenue),
+        cogs: formatDA(p.cogs),
+        profit: formatDA(p.revenue - p.cogs),
+        marginPct: p.revenue ? Math.round(((p.revenue - p.cogs) / p.revenue) * 1000) / 10 : 0,
+      }))
+      .sort((a, b) => b.profit - a.profit);
+
+    const financial = {
+      all: financialFor(orders),
+      day: financialFor(dayOrders),
+      week: financialFor(weekOrders),
+      month: financialFor(monthOrders),
+      year: financialFor(yearOrders),
+      inventory: {
+        value: inventory.inventoryValue,
+        trackedUnits: inventory.trackedUnits,
+        untrackedStockUnits: inventory.untrackedStockUnits,
+        purchaseSpend: inventory.purchaseSpend,
+        batchCount: inventory.batchCount,
+        productCount: products.length,
+      },
+      productMargins,
+    };
+
+    if (inventory.untrackedStockUnits > 0 || financial.all.untrackedUnits > 0) {
+      addInsight(
+        "attention",
+        "Stock ou ventes sans historique de coût",
+        `${inventory.untrackedStockUnits} unité(s) en stock et ${financial.all.untrackedUnits} unité(s) vendue(s) n'ont pas de prix d'achat enregistré. Ajoutez des lots d'achat pour fiabiliser la marge.`,
+        "warn"
+      );
+    }
+
     res.json({
+      financial,
       periods: {
         day: { revenue: formatDA(revenueDay), count: countDay },
         week: { revenue: formatDA(revenueWeek), count: countWeek },

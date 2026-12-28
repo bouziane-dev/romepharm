@@ -42,8 +42,8 @@ export default function AdminLoginPage() {
       setError("Veuillez saisir un nom d'utilisateur.");
       return;
     }
-    if (password.length < 6) {
-      setError("Votre mot de passe doit contenir au moins 6 caractères.");
+    if (password.length < 8) {
+      setError("Votre mot de passe doit contenir au moins 8 caractères.");
       return;
     }
 
@@ -77,6 +77,19 @@ export default function AdminLoginPage() {
     <div className="auth-shell">
       <div className="auth-card admin-auth">
         <div className="auth-main">
+          <Link
+            href="/login"
+            className="brand auth-mobile-brand"
+            aria-label="Romepharm — espace fournisseur"
+            data-testid="link-admin-logo-mobile"
+          >
+            <BrandMark />
+            <div className="brand-copy">
+              <div className="brand-name">Romepharm</div>
+              <div className="brand-sub">Parapharmacie</div>
+            </div>
+          </Link>
+
           <form className="auth-form" onSubmit={submit}>
             <Link className="auth-back" href="/login" data-testid="link-back-client-login">
               <ArrowLeft size={13} />

@@ -28,7 +28,9 @@ const request = async (path, options = {}) => {
 
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
-    throw new Error(body.message || `Erreur ${res.status}`);
+    const error = new Error(body.message || `Erreur ${res.status}`);
+    error.status = res.status;
+    throw error;
   }
 
   return res.json();
@@ -74,6 +76,24 @@ const api = {
         method: "PUT",
         body: JSON.stringify({ maxOrder }),
       }),
+    setUntrackedStock: (id, quantity) =>
+      request(`/api/products/${id}/untracked-stock`, {
+        method: "PUT",
+        body: JSON.stringify({ quantity }),
+      }),
+  },
+
+  purchases: {
+    list: (params = {}) => {
+      const qs = new URLSearchParams(params).toString();
+      return request(`/api/purchases${qs ? `?${qs}` : ""}`);
+    },
+    forProduct: (productId) => request(`/api/purchases/product/${productId}`),
+    create: (data) =>
+      request("/api/purchases", { method: "POST", body: JSON.stringify(data) }),
+    update: (id, data) =>
+      request(`/api/purchases/${id}`, { method: "PUT", body: JSON.stringify(data) }),
+    remove: (id) => request(`/api/purchases/${id}`, { method: "DELETE" }),
   },
 
   orders: {

@@ -12,6 +12,8 @@ import {
   ChevronRight,
   ArrowRight,
   BarChart3,
+  Layers,
+  Wallet,
 } from "lucide-react";
 import PageHeader from "@/components/ui/PageHeader";
 import { OrderStatusBadge } from "@/components/ui/StatusBadge";
@@ -83,7 +85,10 @@ function TopProducts({ data }) {
               <strong>{p.name}</strong>
               <span>{p.category}</span>
             </div>
-            <span className="units">{p.units} u.</span>
+            <span className="units">
+              {p.units} u. · {formatDA(p.revenue)}
+              {p.profit !== undefined ? ` · marge ${formatDA(p.profit)}` : ""}
+            </span>
           </div>
         ))}
       </div>
@@ -223,6 +228,35 @@ export default function AdminDashboard() {
           })}
         </div>
       )}
+
+      {stats?.financial ? (
+        <section className="finance-strip" aria-label="Rentabilité et inventaire">
+          <Link href="/admin/statistics" className="finance-item">
+            <span className="finance-icon"><TrendingUp size={16} /></span>
+            <div>
+              <span>Marge brute du mois</span>
+              <strong className="mono">{formatDA(stats.financial.month?.grossProfit || 0)}</strong>
+              <small>{stats.financial.month?.marginPct || 0} % · COGS {formatDA(stats.financial.month?.cogs || 0)}</small>
+            </div>
+          </Link>
+          <Link href="/admin/purchases" className="finance-item">
+            <span className="finance-icon green"><Layers size={16} /></span>
+            <div>
+              <span>Valeur du stock restant</span>
+              <strong className="mono">{formatDA(stats.financial.inventory?.value || 0)}</strong>
+              <small>{stats.financial.inventory?.trackedUnits || 0} u. suivies · {stats.financial.inventory?.batchCount || 0} lots</small>
+            </div>
+          </Link>
+          <Link href="/admin/purchases" className="finance-item">
+            <span className="finance-icon orange"><Wallet size={16} /></span>
+            <div>
+              <span>Total achats enregistrés</span>
+              <strong className="mono">{formatDA(stats.financial.inventory?.purchaseSpend || 0)}</strong>
+              <small>Enregistrer un lot d'achat →</small>
+            </div>
+          </Link>
+        </section>
+      ) : null}
 
       <div className="admin-layout">
         <StatChart data={stats} />

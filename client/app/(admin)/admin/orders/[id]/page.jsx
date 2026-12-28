@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Check, X, PackageCheck, Archive, MapPin, StickyNote } from "lucide-react";
+import { ArrowLeft, Check, X, PackageCheck, Archive, MapPin, StickyNote, Layers, AlertTriangle } from "lucide-react";
 import { useStore } from "@/components/store";
 import PageHeader from "@/components/ui/PageHeader";
 import EmptyState from "@/components/ui/EmptyState";
@@ -72,7 +72,7 @@ export default function AdminOrderDetailPage({ params }) {
         eyebrow={`Commande ${order.id}`}
         title="Détail de la commande"
         action={
-          <div style={{ display: "flex", gap: 9 }}>
+          <div className="header-actions" style={{ justifyContent: "flex-end" }}>
             <Link href={`/orders/${encodeURIComponent(order.id)}/facture`} className="button button-secondary">
               Facture
             </Link>
@@ -119,11 +119,12 @@ export default function AdminOrderDetailPage({ params }) {
                     <b>{line.quantity} × </b>
                     <span>{line.name}</span>
                     <span style={{ display: "block", fontSize: 10, color: "hsl(var(--muted-foreground))", marginTop: 2 }}>
-                      {line.detail} — {formatDA(discountedPrice(line))} / u
+                      {line.detail} — {formatDA(line.unitSellingPrice ?? discountedPrice(line))} / u
+                      {line.discount ? ` (${line.discount} %)` : ""}
                     </span>
                   </div>
                   <strong className="mono" style={{ whiteSpace: "nowrap", fontSize: 10 }}>
-                    {formatDA(discountedPrice(line) * line.quantity)}
+                    {formatDA(line.lineRevenue ?? discountedPrice(line) * line.quantity)}
                   </strong>
                 </div>
               ))}
@@ -145,6 +146,8 @@ export default function AdminOrderDetailPage({ params }) {
               </div>
             </div>
           </section>
+
+          <CostTraceability order={order} />
 
           {pending ? (
             <section className="surface order-card" style={{ marginTop: 18 }}>
@@ -244,3 +247,98 @@ export default function AdminOrderDetailPage({ params }) {
     </>
   );
 }
+
+function CostTraceability({ order }) {
+  const lines = order.lines || [];
+  const hasCostData = lines.some(
+    (l) => l.cogs !== undefined || (l.costAllocations && l.costAllocations.length)
+  );
+  if (!hasCostData) return null;
+
+  const productRevenue = lines.reduce(
+    (s, l) => s + (l.lineRevenue ?? discountedPrice(l) * l.quantity),
+    0
+  );
+  const cogs = lines.reduce((s, l) => s + (Number(l.cogs) || 0), 0);
+  const untracked = lines.reduce((s, l) => s + (Number(l.untrackedQuantity) || 0), 0);
+  const delivery = Number(order.deliveryPrice) || 0;
+  const revenue = productRevenue + delivery;
+  const profit = revenue - cogs;
+
+  return (
+    <section className="surface order-card cost-trace" style={{ marginTop: 18 }}>
+      <div className="order-card-head">
+        <div>
+          <h2 className="order-card-title">Traçabilité des coûts & marge</h2>
+          <p className="order-card-sub">
+            Prix de vente facturé et lots d'achat consommés selon la méthode FIFO.
+          </p>
+        </div>
+        <Layers size={17} color="hsl(var(--primary))" />
+      </div>
+
+      {untracked > 0 ? (
+        <div className="form-alert" role="status" style={{ marginTop: 12 }}>
+          <AlertTriangle size={15} />
+          <span>
+            {untracked} unité(s) proviennent du stock historique sans prix d'achat enregistré : leur coût n'est pas inclus dans la marge.
+          </span>
+        </div>
+      ) : null}
+
+      <div className="cost-lines">
+        {lines.map((line, i) => (
+          <div key={`${line.id}-${i}`} className="cost-line">
+            <div className="cost-line-head">
+              <strong>{line.name}</strong>
+              <span className="mono">
+                Revenu {formatDA(line.lineRevenue ?? discountedPrice(line) * line.quantity)} DA
+                {" · "}Coût {formatDA(line.cogs || 0)} DA
+                {" · "}Marge {formatDA((line.lineRevenue ?? discountedPrice(line) * line.quantity) - (line.cogs || 0))} DA
+              </span>
+            </div>
+            {line.costAllocations && line.costAllocations.length ? (
+              <div className="cost-allocations">
+                {line.costAllocations.map((a, j) => (
+                  <span key={j} className="cost-chip mono">
+                    {a.quantity} u. × {formatDA(a.unitCost)} DA = {formatDA(a.cost)} DA
+                  </span>
+                ))}
+              </div>
+            ) : (
+              <span className="cost-chip">{line.untrackedQuantity || line.quantity} u. sans coût d'achat</span>
+            )}
+          </div>
+        ))}
+      </div>
+
+      <div className="summary-list" style={{ marginTop: 18 }}>
+        <div className="summary-row">
+          <span>Revenu marchandises (prix facturés)</span>
+          <strong className="mono">{formatDA(productRevenue)} DA</strong>
+        </div>
+        <div className="summary-row">
+          <span>Coût d'achat (FIFO)</span>
+          <strong className="mono">{formatDA(cogs)} DA</strong>
+        </div>
+        {deliveryPriceValue(order) ? (
+          <div className="summary-row">
+            <span>Livraison facturée</span>
+            <strong className="mono">{formatDA(deliveryPriceValue(order))} DA</strong>
+          </div>
+        ) : null}
+        <div className="summary-row summary-total">
+          <span>Marge brute estimée (livraison incluse)</span>
+          <strong className="mono">{formatDA(profit)} DA</strong>
+        </div>
+      </div>
+      {order.status === "Annulée" ? (
+        <p className="muted-note" style={{ marginTop: 12 }}>
+          Commande annulée : les unités et les lots d'achat ont été remis en stock.
+        </p>
+      ) : null}
+    </section>
+  );
+}
+
+const deliveryPriceValue = (order) => Number(order.deliveryPrice) || 0;

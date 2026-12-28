@@ -1,11 +1,14 @@
 const Product = require("../models/Product");
 const User = require("../models/User");
+const PurchaseBatch = require("../models/PurchaseBatch");
 const { escapeRegExp } = require("../utils/validation");
+const { getInventorySummary } = require("../utils/inventory");
 
 // Adds effectiveDiscount: the client's personal override for a product when
 // one exists (including 0 %), otherwise the product's catalogue discount.
-// Admins always see the catalogue discount.
-const withEffectiveDiscount = (products, user) => {
+// Admins always see the catalogue discount. Also attaches live batch inventory
+// (availableStock is null for legacy products with no recorded stock at all).
+const withEffectiveDiscount = (products, user, inventoryByProduct = new Map()) => {
   const list = Array.isArray(products) ? products : [products];
   const overrides = new Map();
   if (user && user.role === "client" && Array.isArray(user.productDiscounts)) {
@@ -19,6 +22,15 @@ const withEffectiveDiscount = (products, user) => {
     obj.effectiveDiscount = overrides.has(key)
       ? overrides.get(key)
       : Number(obj.discount) || 0;
+    const inv = inventoryByProduct.get(key);
+    obj.trackedStock = inv ? inv.trackedStock : 0;
+    obj.untrackedStock = inv ? inv.untrackedStock : Number(obj.untrackedStock) || 0;
+    obj.batchCount = inv ? inv.batchCount : 0;
+    obj.inventoryValue = inv ? Math.round(inv.inventoryValue) : 0;
+    obj.availableStock =
+      inv && (inv.batchCount > 0 || inv.untrackedStock > 0)
+        ? inv.trackedStock + inv.untrackedStock
+        : null;
     return obj;
   });
 };
@@ -39,12 +51,14 @@ exports.getAll = async (req, res, next) => {
       filter.$or = [{ name: regex }, { detail: regex }];
     }
 
-    const products = await Product.find(filter).sort({ createdAt: 1 });
-    const user =
+    const [products, user, inventory] = await Promise.all([
+      Product.find(filter).sort({ createdAt: 1 }),
       req.user.role === "client"
-        ? await User.findById(req.user._id).select("role productDiscounts")
-        : null;
-    res.json(withEffectiveDiscount(products, user));
+        ? User.findById(req.user._id).select("role productDiscounts")
+        : Promise.resolve(null),
+      getInventorySummary(),
+    ]);
+    res.json(withEffectiveDiscount(products, user, inventory.byProduct));
   } catch (error) {
     next(error);
   }
@@ -52,15 +66,17 @@ exports.getAll = async (req, res, next) => {
 
 exports.getById = async (req, res, next) => {
   try {
-    const product = await Product.findById(req.params.id);
+    const [product, user, inventory] = await Promise.all([
+      Product.findById(req.params.id),
+      req.user.role === "client"
+        ? User.findById(req.user._id).select("role productDiscounts")
+        : Promise.resolve(null),
+      getInventorySummary(),
+    ]);
     if (!product) {
       return res.status(404).json({ message: "Produit introuvable." });
     }
-    const user =
-      req.user.role === "client"
-        ? await User.findById(req.user._id).select("role productDiscounts")
-        : null;
-    res.json(withEffectiveDiscount(product, user)[0]);
+    res.json(withEffectiveDiscount(product, user, inventory.byProduct)[0]);
   } catch (error) {
     next(error);
   }
@@ -111,6 +127,8 @@ exports.remove = async (req, res, next) => {
     if (!product) {
       return res.status(404).json({ message: "Produit introuvable." });
     }
+    // Remove the product's purchase lots so they cannot linger as orphans.
+    await PurchaseBatch.deleteMany({ product: product._id });
     res.json({ message: "Produit supprimé." });
   } catch (error) {
     next(error);

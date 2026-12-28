@@ -11,6 +11,23 @@ const orderLineSchema = new mongoose.Schema({
   art: { type: String },
   stock: { type: String },
   maxOrder: { type: Number },
+  // Historical selling price actually charged on this line (after the client's
+  // effective discount). Keeps revenue stable even if the catalogue changes.
+  unitSellingPrice: { type: Number, min: 0 },
+  lineRevenue: { type: Number, min: 0 },
+  // FIFO cost of goods sold and the exact purchase batches it came from.
+  cogs: { type: Number, min: 0 },
+  untrackedQuantity: { type: Number, min: 0, default: 0 },
+  legacyConsumed: { type: Number, min: 0, default: 0 },
+  costAllocations: [
+    {
+      batchId: { type: mongoose.Schema.Types.ObjectId, ref: "PurchaseBatch" },
+      quantity: { type: Number, min: 0 },
+      unitCost: { type: Number, min: 0 },
+      cost: { type: Number, min: 0 },
+    },
+  ],
+  stockRestored: { type: Boolean, default: false },
 }, { _id: false });
 
 const statusEntrySchema = new mongoose.Schema(
