@@ -7,7 +7,6 @@ import {
   LayoutDashboard,
   Boxes,
   Package,
-  Layers,
   Users,
   Globe,
   BarChart3,
@@ -23,8 +22,7 @@ import { useStore } from "@/components/store";
 
 const ADMIN_NAV = [
   { href: "/admin", label: "Dashboard", icon: LayoutDashboard, exact: true },
-  { href: "/admin/products", label: "Produits", icon: Boxes },
-  { href: "/admin/purchases", label: "Achats & stocks", icon: Layers },
+  { href: "/admin/products", label: "Produits & stocks", icon: Boxes },
   { href: "/admin/orders", label: "Commandes", icon: Package },
   { href: "/admin/clients", label: "Clients", icon: Users },
   { href: "/admin/statistics", label: "Statistiques", icon: BarChart3 },
@@ -34,7 +32,6 @@ const ADMIN_NAV = [
 const ADMIN_MOBILE_NAV = [
   { href: "/admin", label: "Accueil", icon: LayoutDashboard, exact: true },
   { href: "/admin/products", label: "Produits", icon: Boxes },
-  { href: "/admin/purchases", label: "Achats", icon: Layers },
   { href: "/admin/orders", label: "Commandes", icon: Package },
   { href: "/admin/clients", label: "Clients", icon: Users },
   { href: "/admin/statistics", label: "Stats", icon: BarChart3 },

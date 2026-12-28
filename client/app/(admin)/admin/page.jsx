@@ -239,7 +239,7 @@ export default function AdminDashboard() {
               <small>{stats.financial.month?.marginPct || 0} % · Coût d'achat des ventes {formatDA(stats.financial.month?.cogs || 0)}</small>
             </div>
           </Link>
-          <Link href="/admin/purchases" className="finance-item">
+          <Link href="/admin/products" className="finance-item">
             <span className="finance-icon green"><Layers size={16} /></span>
             <div>
               <span>Valeur du stock restant</span>
@@ -247,7 +247,7 @@ export default function AdminDashboard() {
               <small>{stats.financial.inventory?.trackedUnits || 0} unités en stock · {stats.financial.inventory?.batchCount || 0} lots</small>
             </div>
           </Link>
-          <Link href="/admin/purchases" className="finance-item">
+          <Link href="/admin/products" className="finance-item">
             <span className="finance-icon orange"><Wallet size={16} /></span>
             <div>
               <span>Total achats enregistrés</span>

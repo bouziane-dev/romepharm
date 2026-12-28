@@ -290,9 +290,9 @@ export default function AdminStatistics() {
         description="Vue approfondie de vos ventes, revenus et performances, filtrée selon vos besoins."
         action={
           <div className="header-actions">
-            <Link href="/admin/purchases" className="button button-secondary">
+            <Link href="/admin/products" className="button button-secondary">
               <Layers size={15} />
-              Achats & stocks
+              Produits &amp; stocks
             </Link>
             <Link href="/admin" className="button button-ghost">
               Retour au dashboard
@@ -392,7 +392,7 @@ export default function AdminStatistics() {
                 Chiffre d'affaires au prix réellement facturé, coût d'achat des ventes (premier entré, premier sorti) et valeur du stock restant.
               </p>
             </div>
-            <Link href="/admin/purchases" className="auth-link">Gérer les achats →</Link>
+            <Link href="/admin/products" className="auth-link">Gérer les produits et achats →</Link>
           </div>
 
           <div className="stat-grid finance-grid">
