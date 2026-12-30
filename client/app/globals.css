@@ -2486,6 +2486,7 @@ p {
   align-items: start;
   gap: 18px;
   display: grid;
+  margin-top: 18px;
 }
 
 .admin-layout > *,

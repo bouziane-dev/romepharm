@@ -96,19 +96,29 @@ const api = {
       const qs = new URLSearchParams(params).toString();
       return request(`/api/orders${qs ? `?${qs}` : ""}`);
     },
-    get: (id) => request(`/api/orders/${id}`),
+    get: (id) => request(`/api/orders/${encodeURIComponent(id)}`),
     create: (data) =>
       request("/api/orders", { method: "POST", body: JSON.stringify(data) }),
+    setDelivery: (id, delivery) =>
+      request(`/api/orders/${encodeURIComponent(id)}/delivery`, {
+        method: "PUT",
+        body: JSON.stringify({ delivery }),
+      }),
     confirm: (id, deliveryPrice) =>
-      request(`/api/orders/${id}/confirm`, {
+      request(`/api/orders/${encodeURIComponent(id)}/confirm`, {
         method: "PUT",
         body: JSON.stringify({ deliveryPrice }),
       }),
-    cancel: (id) => request(`/api/orders/${id}/cancel`, { method: "PUT" }),
-    deliver: (id) => request(`/api/orders/${id}/deliver`, { method: "PUT" }),
-    complete: (id) => request(`/api/orders/${id}/complete`, { method: "PUT" }),
-    archive: (id) => request(`/api/orders/${id}/archive`, { method: "PUT" }),
-    remove: (id) => request(`/api/orders/${id}`, { method: "DELETE" }),
+    cancel: (id) =>
+      request(`/api/orders/${encodeURIComponent(id)}/cancel`, { method: "PUT" }),
+    deliver: (id) =>
+      request(`/api/orders/${encodeURIComponent(id)}/deliver`, { method: "PUT" }),
+    complete: (id) =>
+      request(`/api/orders/${encodeURIComponent(id)}/complete`, { method: "PUT" }),
+    archive: (id) =>
+      request(`/api/orders/${encodeURIComponent(id)}/archive`, { method: "PUT" }),
+    remove: (id) =>
+      request(`/api/orders/${encodeURIComponent(id)}`, { method: "DELETE" }),
   },
 
   notifications: {

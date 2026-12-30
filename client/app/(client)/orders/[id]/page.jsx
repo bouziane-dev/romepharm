@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { ArrowLeft, Package, FileQuestion, MapPin, StickyNote, Printer, PackageCheck } from "lucide-react";
+import { ArrowLeft, Package, FileQuestion, MapPin, StickyNote, Printer, PackageCheck, Truck, Store } from "lucide-react";
 import { useStore } from "@/components/store";
 import PageHeader from "@/components/ui/PageHeader";
 import EmptyState from "@/components/ui/EmptyState";
@@ -13,8 +13,10 @@ import { discountedPrice, formatDA } from "@/lib/format";
 
 export default function OrderDetailPage({ params }) {
   const orderId = decodeURIComponent(params.id);
-  const { orders, hydrated, currentUser, completeOrder, showToast } = useStore();
+  const { orders, hydrated, currentUser, completeOrder, setOrderDelivery, showToast } = useStore();
   const [confirming, setConfirming] = useState(false);
+  const [deliveryDeclined, setDeliveryDeclined] = useState(false);
+  const [deliverySaving, setDeliverySaving] = useState(false);
 
   if (!hydrated) return null;
 
@@ -38,8 +40,27 @@ export default function OrderDetailPage({ params }) {
   const deliveryLabel =
     order.delivery === "ramassage"
       ? "Ramassage au dépôt"
-      : "Livraison à l'officine";
-  const deliveryPrice = Number(order.deliveryPrice) || null;
+      : order.delivery === "livraison"
+        ? "Livraison à l'officine"
+        : "Sans livraison";
+  const hasDeliveryPrice = order.deliveryPrice !== undefined && order.deliveryPrice !== null;
+  const deliveryPrice = hasDeliveryPrice ? Number(order.deliveryPrice) : null;
+
+  const chooseDelivery = async (mode) => {
+    setDeliverySaving(true);
+    try {
+      await setOrderDelivery(order.id, mode);
+      showToast(
+        mode === "livraison"
+          ? "Livraison à l'officine demandée"
+          : "Ramassage au dépôt demandé"
+      );
+    } catch {
+      showToast("Impossible de modifier le mode de livraison. Réessayez.");
+    } finally {
+      setDeliverySaving(false);
+    }
+  };
 
   return (
     <>
@@ -115,8 +136,18 @@ export default function OrderDetailPage({ params }) {
               </div>
               <div className="summary-row">
                 <span>Livraison</span>
-                <strong style={deliveryPrice ? undefined : { color: "hsl(var(--muted-foreground))" }}>
-                  {deliveryPrice ? formatDA(deliveryPrice) : "À confirmer"}
+                <strong
+                  style={
+                    deliveryPrice !== null || order.delivery === "aucune"
+                      ? undefined
+                      : { color: "hsl(var(--muted-foreground))" }
+                  }
+                >
+                  {order.delivery === "aucune"
+                    ? "Non demandée"
+                    : deliveryPrice !== null
+                      ? formatDA(deliveryPrice)
+                      : "À confirmer"}
                 </strong>
               </div>
               <div className="summary-row summary-total">
@@ -127,6 +158,39 @@ export default function OrderDetailPage({ params }) {
               </div>
             </div>
           </section>
+
+          {order.delivery === "aucune" &&
+          order.status === "En attente" &&
+          !deliveryDeclined ? (
+            <section className="surface order-card" style={{ marginTop: 18 }}>
+              <h2 className="order-card-title">Souhaitez-vous le service de livraison ?</h2>
+              <p style={{ fontSize: 11, color: "hsl(var(--muted-foreground))", marginTop: 6 }}>
+                Votre commande est enregistrée. Indiquez-nous si vous souhaitez une livraison à
+                l&apos;officine ou un ramassage au dépôt. Les frais seront confirmés par notre équipe.
+              </p>
+              <div style={{ display: "flex", gap: 9, marginTop: 14, flexWrap: "wrap" }}>
+                <Button onClick={() => chooseDelivery("livraison")} disabled={deliverySaving}>
+                  <Truck size={15} />
+                  Livraison à l&apos;officine
+                </Button>
+                <Button
+                  variant="secondary"
+                  onClick={() => chooseDelivery("ramassage")}
+                  disabled={deliverySaving}
+                >
+                  <Store size={15} />
+                  Ramassage au dépôt
+                </Button>
+                <Button
+                  variant="ghost"
+                  onClick={() => setDeliveryDeclined(true)}
+                  disabled={deliverySaving}
+                >
+                  Non merci
+                </Button>
+              </div>
+            </section>
+          ) : null}
 
           {order.status === "Livrée" ? (
             <section className="surface order-card" style={{ marginTop: 18 }}>

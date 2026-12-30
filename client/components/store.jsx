@@ -389,6 +389,18 @@ export function StoreProvider({ children }) {
     [cart, cartTotal, apiAvailable]
   );
 
+  const setOrderDelivery = useCallback(
+    async (id, delivery) => {
+      if (!apiAvailable) {
+        throw new Error("Service indisponible. Veuillez réessayer.");
+      }
+      const order = await api.orders.setDelivery(id, delivery);
+      setOrders((prev) => prev.map((o) => (o.id === id ? order : o)));
+      return order;
+    },
+    [apiAvailable]
+  );
+
   const confirmOrder = useCallback(
     async (id, deliveryPrice) => {
       setOrders((prev) =>
@@ -654,6 +666,7 @@ export function StoreProvider({ children }) {
         clearCart,
         orders,
         placeOrder,
+        setOrderDelivery,
         confirmOrder,
         cancelOrder,
         deliverOrder,

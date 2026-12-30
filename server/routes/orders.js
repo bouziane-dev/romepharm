@@ -6,6 +6,7 @@ const { auth, adminOnly } = require("../middleware/auth");
 router.get("/", auth, orderController.getAll);
 router.get("/:id", auth, orderController.getById);
 router.post("/", auth, orderController.create);
+router.put("/:id/delivery", auth, orderController.setDelivery);
 router.put("/:id/confirm", auth, adminOnly, orderController.confirm);
 router.put("/:id/cancel", auth, adminOnly, orderController.cancel);
 router.put("/:id/deliver", auth, adminOnly, orderController.deliver);

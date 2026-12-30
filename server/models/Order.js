@@ -66,8 +66,8 @@ const orderSchema = new mongoose.Schema(
     },
     delivery: {
       type: String,
-      enum: ["livraison", "ramassage"],
-      default: "livraison",
+      enum: ["livraison", "ramassage", "aucune"],
+      default: "aucune",
     },
     deliveryPrice: {
       type: Number,

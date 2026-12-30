@@ -1,9 +1,19 @@
+const mongoose = require("mongoose");
 const Order = require("../models/Order");
 const Product = require("../models/Product");
 const Notification = require("../models/Notification");
 const User = require("../models/User");
 const { escapeRegExp } = require("../utils/validation");
 const { allocateFifo, restoreFifo, restoreOrderStock, getInventorySummary } = require("../utils/inventory");
+
+const findOrder = async (id) => {
+  const value = String(id || "");
+  if (!value) return null;
+  if (mongoose.Types.ObjectId.isValid(value)) {
+    return Order.findById(value);
+  }
+  return Order.findOne({ orderNumber: value });
+};
 
 const generateOrderNumber = () => {
   const num = Math.floor(6000 + Math.random() * 3000);
@@ -45,7 +55,7 @@ exports.getAll = async (req, res, next) => {
 
 exports.getById = async (req, res, next) => {
   try {
-    const order = await Order.findById(req.params.id);
+    const order = await findOrder(req.params.id);
     if (!order) {
       return res.status(404).json({ message: "Commande introuvable." });
     }
@@ -214,17 +224,26 @@ exports.create = async (req, res, next) => {
       throw error;
     }
 
+    const deliveryMode = ["livraison", "ramassage", "aucune"].includes(delivery)
+      ? delivery
+      : "aucune";
+
     let order;
     try {
       order = await Order.create({
         orderNumber: generateOrderNumber(),
         total,
-        delivery: delivery || "livraison",
+        delivery: deliveryMode,
         notes,
         lines: validLines,
         clientId: req.user._id,
         idempotencyKey: idempotencyKey || undefined,
-        eta: "Livraison estimée sous 24 h",
+        eta:
+          deliveryMode === "livraison"
+            ? "Livraison estimée sous 24 h"
+            : deliveryMode === "ramassage"
+              ? "Retrait au dépôt"
+              : null,
         statusHistory: [
           {
             status: "En attente",
@@ -272,11 +291,62 @@ exports.create = async (req, res, next) => {
   }
 };
 
+exports.setDelivery = async (req, res, next) => {
+  try {
+    const { delivery } = req.body;
+    if (!["livraison", "ramassage", "aucune"].includes(delivery)) {
+      return res.status(400).json({ message: "Mode de livraison invalide." });
+    }
+
+    const order = await findOrder(req.params.id);
+    if (!order) {
+      return res.status(404).json({ message: "Commande introuvable." });
+    }
+    if (
+      req.user.role !== "admin" &&
+      order.clientId?.toString() !== req.user._id.toString()
+    ) {
+      return res.status(403).json({ message: "Accès refusé." });
+    }
+    if (order.status !== "En attente") {
+      return res.status(400).json({
+        message: "La livraison ne peut être modifiée qu'avant la confirmation de la commande.",
+      });
+    }
+    if (order.delivery === delivery) {
+      return res.json(order);
+    }
+
+    order.delivery = delivery;
+    order.eta =
+      delivery === "livraison"
+        ? "Livraison estimée sous 24 h"
+        : delivery === "ramassage"
+          ? "Retrait au dépôt"
+          : null;
+    order.statusHistory.push({
+      status: order.status,
+      at: new Date(),
+      note:
+        delivery === "livraison"
+          ? "Livraison à l'officine demandée"
+          : delivery === "ramassage"
+            ? "Ramassage au dépôt demandé"
+            : "Commande sans livraison",
+    });
+    await order.save();
+
+    res.json(order);
+  } catch (error) {
+    next(error);
+  }
+};
+
 exports.confirm = async (req, res, next) => {
   try {
     const { deliveryPrice } = req.body;
 
-    const order = await Order.findById(req.params.id);
+    const order = await findOrder(req.params.id);
     if (!order) {
       return res.status(404).json({ message: "Commande introuvable." });
     }
@@ -284,19 +354,44 @@ exports.confirm = async (req, res, next) => {
       return res.status(400).json({ message: `Impossible de confirmer une commande en statut "${order.status}".` });
     }
 
+    let parsedDeliveryPrice;
+    if (
+      deliveryPrice !== undefined &&
+      deliveryPrice !== null &&
+      String(deliveryPrice).trim() !== ""
+    ) {
+      parsedDeliveryPrice = Number(deliveryPrice);
+      if (!Number.isFinite(parsedDeliveryPrice) || parsedDeliveryPrice < 0) {
+        return res.status(400).json({
+          message: "Le prix de livraison doit être un nombre supérieur ou égal à 0.",
+        });
+      }
+      parsedDeliveryPrice = Math.round(parsedDeliveryPrice * 100) / 100;
+    }
+
     order.status = "Confirmée";
-    if (deliveryPrice !== undefined) order.deliveryPrice = deliveryPrice;
+    if (parsedDeliveryPrice !== undefined) order.deliveryPrice = parsedDeliveryPrice;
     order.statusHistory.push({
       status: "Confirmée",
       at: new Date(),
-      note: deliveryPrice !== undefined ? `Prix de livraison: ${deliveryPrice} DA` : "Commande confirmée",
+      note:
+        parsedDeliveryPrice !== undefined
+          ? parsedDeliveryPrice === 0
+            ? "Livraison offerte (0 DA)"
+            : `Prix de livraison: ${parsedDeliveryPrice} DA`
+          : "Commande confirmée",
     });
     await order.save();
 
     await Notification.create({
       type: "order",
       title: `Commande ${order.orderNumber} confirmée`,
-      message: deliveryPrice !== undefined ? `Prix de livraison: ${deliveryPrice} DA. Préparation en cours.` : "Préparation en cours.",
+      message:
+        parsedDeliveryPrice !== undefined
+          ? parsedDeliveryPrice === 0
+            ? "Livraison offerte. Préparation en cours."
+            : `Prix de livraison: ${parsedDeliveryPrice} DA. Préparation en cours.`
+          : "Préparation en cours.",
       time: "À l'instant",
       userId: order.clientId,
     });
@@ -309,7 +404,7 @@ exports.confirm = async (req, res, next) => {
 
 exports.cancel = async (req, res, next) => {
   try {
-    const order = await Order.findById(req.params.id);
+    const order = await findOrder(req.params.id);
     if (!order) {
       return res.status(404).json({ message: "Commande introuvable." });
     }
@@ -342,7 +437,7 @@ exports.cancel = async (req, res, next) => {
 
 exports.deliver = async (req, res, next) => {
   try {
-    const order = await Order.findById(req.params.id);
+    const order = await findOrder(req.params.id);
     if (!order) {
       return res.status(404).json({ message: "Commande introuvable." });
     }
@@ -374,7 +469,7 @@ exports.deliver = async (req, res, next) => {
 
 exports.complete = async (req, res, next) => {
   try {
-    const order = await Order.findById(req.params.id);
+    const order = await findOrder(req.params.id);
     if (!order) {
       return res.status(404).json({ message: "Commande introuvable." });
     }
@@ -415,7 +510,7 @@ exports.complete = async (req, res, next) => {
 
 exports.remove = async (req, res, next) => {
   try {
-    const order = await Order.findById(req.params.id);
+    const order = await findOrder(req.params.id);
     if (!order) {
       return res.status(404).json({ message: "Commande introuvable." });
     }
@@ -435,7 +530,7 @@ exports.remove = async (req, res, next) => {
 
 exports.archive = async (req, res, next) => {
   try {
-    const order = await Order.findById(req.params.id);
+    const order = await findOrder(req.params.id);
     if (!order) {
       return res.status(404).json({ message: "Commande introuvable." });
     }

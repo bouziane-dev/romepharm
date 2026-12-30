@@ -52,6 +52,7 @@ const EMPTY_BATCH_FORM = {
   product: "",
   quantity: "",
   unitCost: "",
+  sellingPrice: "",
   purchaseDate: today(),
   expiryDate: "",
   reference: "",
@@ -246,15 +247,23 @@ export default function AdminProducts() {
     }
   };
 
+  const selectedBatchProduct = products.find((p) => p.id === batchForm.product);
+
   const addBatch = async (e) => {
     e.preventDefault();
     setPurchasesError("");
+    const hasSellingPrice = String(batchForm.sellingPrice).trim() !== "";
+    if (hasSellingPrice && !(Number(batchForm.sellingPrice) > 0)) {
+      setPurchasesError("Le prix de vente doit être supérieur à 0.");
+      return;
+    }
     setBatchSaving(true);
     try {
       await api.purchases.create({
         product: batchForm.product,
         quantity: Number(batchForm.quantity),
         unitCost: Number(batchForm.unitCost),
+        sellingPrice: hasSellingPrice ? Number(batchForm.sellingPrice) : undefined,
         purchaseDate: batchForm.purchaseDate || today(),
         expiryDate: batchForm.expiryDate || null,
         reference: batchForm.reference,
@@ -262,7 +271,11 @@ export default function AdminProducts() {
       });
       setBatchForm({ ...EMPTY_BATCH_FORM, product: batchForm.product });
       await Promise.all([refreshProducts(), loadPurchases()]);
-      showToast("Achat enregistré");
+      showToast(
+        hasSellingPrice
+          ? "Achat enregistré et prix de vente mis à jour"
+          : "Achat enregistré"
+      );
     } catch (err) {
       setPurchasesError(err.message || "Impossible d'enregistrer l'achat.");
     } finally {
@@ -605,6 +618,28 @@ export default function AdminProducts() {
               onChange={(e) => setBatchForm((f) => ({ ...f, unitCost: e.target.value }))}
               placeholder="Ex : 450"
             />
+          </div>
+          <div className="field">
+            <label htmlFor="pur-selling-price">Prix de vente (DA)</label>
+            <input
+              id="pur-selling-price"
+              className="text-input"
+              type="number"
+              min={0.01}
+              step="0.01"
+              value={batchForm.sellingPrice}
+              onChange={(e) => setBatchForm((f) => ({ ...f, sellingPrice: e.target.value }))}
+              placeholder={
+                selectedBatchProduct
+                  ? `Actuel : ${formatDA(selectedBatchProduct.price)} DA`
+                  : "Laisser vide pour conserver le prix"
+              }
+            />
+            <span style={{ fontSize: 10.5, color: "hsl(var(--muted-foreground))", lineHeight: 1.45 }}>
+              {selectedBatchProduct
+                ? "Saisissez un nouveau prix pour modifier le prix de vente de ce produit, même s'il existe déjà. Laissez vide pour conserver le prix actuel."
+                : "Optionnel : permet de définir un prix de vente différent de celui du catalogue."}
+            </span>
           </div>
           <div className="field">
             <label htmlFor="pur-date">Date d'achat</label>

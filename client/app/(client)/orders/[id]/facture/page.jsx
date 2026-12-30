@@ -41,8 +41,11 @@ export default function InvoicePage({ params }) {
   const deliveryLabel =
     order.delivery === "ramassage"
       ? "Ramassage au dépôt"
-      : "Livraison à l'officine";
-  const deliveryPrice = Number(order.deliveryPrice) || null;
+      : order.delivery === "livraison"
+        ? "Livraison à l'officine"
+        : "Sans livraison";
+  const hasDeliveryPrice = order.deliveryPrice !== undefined && order.deliveryPrice !== null;
+  const deliveryPrice = hasDeliveryPrice ? Number(order.deliveryPrice) : null;
 
   return (
     <>
@@ -152,8 +155,18 @@ export default function InvoicePage({ params }) {
           </div>
           <div className="summary-row">
             <span>Livraison ({deliveryLabel})</span>
-            <strong style={deliveryPrice ? undefined : { color: "hsl(var(--muted-foreground))" }}>
-              {deliveryPrice ? formatDA(deliveryPrice) : "À confirmer"}
+            <strong
+              style={
+                deliveryPrice !== null || order.delivery === "aucune"
+                  ? undefined
+                  : { color: "hsl(var(--muted-foreground))" }
+              }
+            >
+              {order.delivery === "aucune"
+                ? "Non demandée"
+                : deliveryPrice !== null
+                  ? formatDA(deliveryPrice)
+                  : "À confirmer"}
             </strong>
           </div>
           <div className="summary-row summary-total">
@@ -163,7 +176,7 @@ export default function InvoicePage({ params }) {
         </div>
 
         <div className="invoice-foot">
-          Frais de livraison confirmés par le fournisseur avant expédition.
+          Frais de livraison confirmés par le fournisseur avant expédition (0 DA si la livraison est offerte).
           Document valant bon de commande pour la pharmacie{" "}
           {currentUser?.name || "—"}.
         </div>

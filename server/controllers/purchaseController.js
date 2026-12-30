@@ -134,7 +134,17 @@ exports.forProduct = async (req, res, next) => {
 
 exports.create = async (req, res, next) => {
   try {
-    const { product: productId, quantity, unitCost, purchaseDate, expiryDate, reference, supplier, note } = req.body;
+    const {
+      product: productId,
+      quantity,
+      unitCost,
+      sellingPrice,
+      purchaseDate,
+      expiryDate,
+      reference,
+      supplier,
+      note,
+    } = req.body;
     if (!productId || !mongoose.Types.ObjectId.isValid(productId)) {
       throw httpError("Sélectionnez un produit valide.");
     }
@@ -147,6 +157,19 @@ exports.create = async (req, res, next) => {
     const cost = parseCost(unitCost);
     const date = parseDate(purchaseDate);
     const expiry = parseOptionalDate(expiryDate);
+
+    let nextSellingPrice = null;
+    if (
+      sellingPrice !== undefined &&
+      sellingPrice !== null &&
+      String(sellingPrice).trim() !== ""
+    ) {
+      nextSellingPrice = Number(sellingPrice);
+      if (!Number.isFinite(nextSellingPrice) || nextSellingPrice <= 0) {
+        throw httpError("Le prix de vente doit être supérieur à 0.");
+      }
+      nextSellingPrice = roundDA(nextSellingPrice);
+    }
 
     const batch = await PurchaseBatch.create({
       product: product._id,
@@ -161,8 +184,19 @@ exports.create = async (req, res, next) => {
       createdBy: req.user._id,
     });
 
-    if (product.stock === "Rupture") {
-      await Product.updateOne({ _id: product._id, stock: "Rupture" }, { $set: { stock: "Disponible" } });
+    try {
+      if (nextSellingPrice !== null) {
+        product.price = nextSellingPrice;
+      }
+      if (product.stock === "Rupture") {
+        product.stock = "Disponible";
+      }
+      if (nextSellingPrice !== null || product.isModified()) {
+        await product.save();
+      }
+    } catch (error) {
+      await PurchaseBatch.deleteOne({ _id: batch._id }).catch(() => {});
+      throw error;
     }
 
     res.status(201).json(withProduct(batch.toObject()));

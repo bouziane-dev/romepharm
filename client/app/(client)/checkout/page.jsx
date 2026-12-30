@@ -30,23 +30,6 @@ import PageHeader from "@/components/ui/PageHeader";
 import EmptyState from "@/components/ui/EmptyState";
 import { discountedPrice, effectiveDiscount, formatDA } from "@/lib/format";
 
-const DELIVERY_OPTIONS = [
-  {
-    id: "livraison",
-    title: "Livraison à l'officine",
-    subtitle: "Estimation sous 24 h — du dimanche au jeudi",
-    priceLabel: "À confirmer",
-    icon: Truck,
-  },
-  {
-    id: "ramassage",
-    title: "Ramassage au dépôt",
-    subtitle: "Zone industrielle, Rouiba — accueil professionnel",
-    priceLabel: "À confirmer",
-    icon: Store,
-  },
-];
-
 export default function CheckoutPage() {
   const router = useRouter();
   const {
@@ -54,27 +37,47 @@ export default function CheckoutPage() {
     cartTotal,
     cartCount,
     placeOrder,
-    clearCart,
+    setOrderDelivery,
     hydrated,
     showToast,
     currentUser,
   } = useStore();
-  const [delivery, setDelivery] = useState("livraison");
   const [notes, setNotes] = useState("");
   const [confirmedOrder, setConfirmedOrder] = useState(null);
+  const [deliveryDeclined, setDeliveryDeclined] = useState(false);
+  const [deliverySaving, setDeliverySaving] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const idempotencyRef = useRef(`ck-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
 
   const confirm = async () => {
     setSubmitting(true);
     try {
-      const order = await placeOrder(delivery, notes, idempotencyRef.current);
+      const order = await placeOrder("aucune", notes, idempotencyRef.current);
       setConfirmedOrder(order);
+      setDeliveryDeclined(false);
       showToast("Commande confirmée avec succès");
     } catch {
       showToast("Impossible d'enregistrer la commande. Réessayez.");
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const chooseDelivery = async (mode) => {
+    if (!confirmedOrder) return;
+    setDeliverySaving(true);
+    try {
+      const updated = await setOrderDelivery(confirmedOrder.id, mode);
+      setConfirmedOrder(updated);
+      showToast(
+        mode === "livraison"
+          ? "Livraison à l'officine demandée"
+          : "Ramassage au dépôt demandé"
+      );
+    } catch {
+      showToast("Impossible de modifier le mode de livraison. Réessayez.");
+    } finally {
+      setDeliverySaving(false);
     }
   };
 
@@ -127,7 +130,11 @@ export default function CheckoutPage() {
               <div className="summary-row">
                 <span>Mode de livraison</span>
                 <strong>
-                  {delivery === "livraison" ? "Livraison à l'officine" : "Ramassage au dépôt"}
+                  {confirmedOrder.delivery === "livraison"
+                    ? "Livraison à l'officine"
+                    : confirmedOrder.delivery === "ramassage"
+                      ? "Ramassage au dépôt"
+                      : "Sans livraison"}
                 </strong>
               </div>
               <div className="summary-row">
@@ -142,6 +149,55 @@ export default function CheckoutPage() {
               </div>
             </div>
           </div>
+
+          {confirmedOrder.delivery === "aucune" && !deliveryDeclined ? (
+            <div
+              className="surface"
+              style={{
+                textAlign: "left",
+                marginTop: 16,
+                padding: "18px 20px",
+                borderRadius: 14,
+                borderColor: "hsl(var(--border))",
+                boxShadow: "none",
+              }}
+            >
+              <h3 className="order-card-title">Souhaitez-vous le service de livraison ?</h3>
+              <p style={{ margin: "6px 0 14px", fontSize: 12, color: "hsl(var(--muted-foreground))", lineHeight: 1.5 }}>
+                Votre commande est enregistrée. Indiquez-nous si vous souhaitez une livraison à
+                l&apos;officine ou un ramassage au dépôt. Les frais de livraison seront confirmés
+                par notre équipe.
+              </p>
+              <div style={{ display: "flex", gap: 9, flexWrap: "wrap" }}>
+                <button
+                  type="button"
+                  className="button button-primary"
+                  onClick={() => chooseDelivery("livraison")}
+                  disabled={deliverySaving}
+                >
+                  <Truck size={15} />
+                  Livraison à l&apos;officine
+                </button>
+                <button
+                  type="button"
+                  className="button button-secondary"
+                  onClick={() => chooseDelivery("ramassage")}
+                  disabled={deliverySaving}
+                >
+                  <Store size={15} />
+                  Ramassage au dépôt
+                </button>
+                <button
+                  type="button"
+                  className="button button-ghost"
+                  onClick={() => setDeliveryDeclined(true)}
+                  disabled={deliverySaving}
+                >
+                  Non merci
+                </button>
+              </div>
+            </div>
+          ) : null}
 
           <div className="confirmation-actions">
             <Link href="/orders" className="button button-primary">
@@ -187,7 +243,7 @@ export default function CheckoutPage() {
       <PageHeader
         eyebrow="Finaliser la commande"
         title="Confirmation de commande"
-        description="Vérifiez votre sélection, choisissez votre mode de livraison et validez."
+        description="Vérifiez votre sélection et validez votre commande. La livraison est optionnelle : vous pourrez la demander juste après."
         action={
           <button className="button button-secondary" onClick={() => router.push("/cart")}>
             <ArrowLeft size={15} />
@@ -246,35 +302,7 @@ export default function CheckoutPage() {
           </section>
 
           <section className="surface checkout-card">
-            <h2 className="order-card-title">Mode de livraison</h2>
-            <div style={{ marginTop: 14 }}>
-              {DELIVERY_OPTIONS.map((opt) => {
-                const Icon = opt.icon;
-                return (
-                  <div
-                    key={opt.id}
-                    className={`delivery-option ${delivery === opt.id ? "selected" : ""}`}
-                    onClick={() => setDelivery(opt.id)}
-                    role="radio"
-                    aria-checked={delivery === opt.id}
-                    tabIndex={0}
-                    onKeyDown={(e) => e.key === "Enter" && setDelivery(opt.id)}
-                  >
-                    <div className="delivery-radio" />
-                    <Icon size={18} color="hsl(var(--primary))" style={{ marginTop: 1 }} />
-                    <div>
-                      <strong>{opt.title}</strong>
-                      <p>{opt.subtitle}</p>
-                    </div>
-                    <span className="delivery-price">{opt.priceLabel}</span>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
-
-          <section className="surface checkout-card">
-            <h2 className="order-card-title">Livraison</h2>
+            <h2 className="order-card-title">Coordonnées de livraison</h2>
             <div className="info-grid" style={{ marginTop: 14 }}>
               <div>
                 <div className="info-label">Adresse de livraison</div>
@@ -312,13 +340,16 @@ export default function CheckoutPage() {
               </div>
               <div className="summary-row">
                 <span>Livraison</span>
-                <strong style={{ color: "hsl(var(--muted-foreground))" }}>À confirmer</strong>
+                <strong style={{ color: "hsl(var(--muted-foreground))" }}>Optionnelle</strong>
               </div>
               <div className="summary-row checkout-total">
                 <span>Total TTC</span>
                 <strong>{formatDA(cartTotal)}</strong>
               </div>
             </div>
+            <p style={{ margin: "12px 0 0", fontSize: 11, lineHeight: 1.5, color: "hsl(var(--muted-foreground))" }}>
+              Vous pourrez choisir la livraison ou le ramassage au dépôt après avoir passé votre commande.
+            </p>
 
             <button
               className="button button-primary"

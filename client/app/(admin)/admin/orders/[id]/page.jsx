@@ -40,15 +40,28 @@ export default function AdminOrderDetailPage({ params }) {
   const deliveryLabel =
     order.delivery === "ramassage"
       ? "Ramassage au dépôt"
-      : "Livraison à l'officine";
-  const deliveryPrice = Number(order.deliveryPrice) || null;
+      : order.delivery === "livraison"
+        ? "Livraison à l'officine"
+        : "Sans livraison";
+  const hasDeliveryPrice = order.deliveryPrice !== undefined && order.deliveryPrice !== null;
+  const deliveryPrice = hasDeliveryPrice ? Number(order.deliveryPrice) : null;
   const pending = order.status === "En attente";
+  const isPriceValid = (value) =>
+    value !== undefined &&
+    value !== null &&
+    String(value).trim() !== "" &&
+    Number.isFinite(Number(value)) &&
+    Number(value) >= 0;
 
   const confirm = () => {
+    if (!isPriceValid(priceDraft)) return;
     const price = Number(priceDraft);
-    if (!(price > 0)) return;
     confirmOrder(order.id, price);
-    showToast(`Commande ${order.id} confirmée — livraison ${formatDA(price)}`);
+    showToast(
+      `Commande ${order.id} confirmée — ${
+        price === 0 ? "livraison offerte (0 DA)" : `livraison ${formatDA(price)}`
+      }`
+    );
   };
 
   const cancel = () => {
@@ -136,8 +149,18 @@ export default function AdminOrderDetailPage({ params }) {
               </div>
               <div className="summary-row">
                 <span>Livraison</span>
-                <strong style={deliveryPrice ? undefined : { color: "hsl(var(--muted-foreground))" }}>
-                  {deliveryPrice ? formatDA(deliveryPrice) : "À confirmer"}
+                <strong
+                  style={
+                    deliveryPrice !== null || order.delivery === "aucune"
+                      ? undefined
+                      : { color: "hsl(var(--muted-foreground))" }
+                  }
+                >
+                  {order.delivery === "aucune" && deliveryPrice === null
+                    ? "Non demandée"
+                    : deliveryPrice !== null
+                      ? formatDA(deliveryPrice)
+                      : "À confirmer"}
                 </strong>
               </div>
               <div className="summary-row summary-total">
@@ -153,19 +176,21 @@ export default function AdminOrderDetailPage({ params }) {
             <section className="surface order-card" style={{ marginTop: 18 }}>
               <h2 className="order-card-title">Validation de la commande</h2>
               <p style={{ fontSize: 11, color: "hsl(var(--muted-foreground))", marginTop: 6 }}>
-                Fixez les frais de livraison avant de confirmer cette commande.
+                Fixez les frais de livraison avant de confirmer cette commande. Saisissez 0 pour
+                une livraison offerte ou sans frais.
               </p>
               <div style={{ display: "flex", gap: 9, marginTop: 14, flexWrap: "wrap" }}>
                 <input
                   type="number"
                   className="text-input"
-                  style={{ width: 160 }}
-                  min={1}
-                  placeholder="Prix de livraison (DA)"
+                  style={{ width: 180 }}
+                  min={0}
+                  step="1"
+                  placeholder="Prix de livraison (0 possible)"
                   value={priceDraft}
                   onChange={(e) => setPriceDraft(e.target.value)}
                 />
-                <Button onClick={confirm} disabled={!(Number(priceDraft) > 0)}>
+                <Button onClick={confirm} disabled={!isPriceValid(priceDraft)}>
                   Confirmer la commande
                   <Check size={15} />
                 </Button>
@@ -309,7 +334,7 @@ function CostTraceability({ order }) {
           <span>Coût d'achat des ventes</span>
           <strong className="mono">{formatDA(cogs)} DA</strong>
         </div>
-        {deliveryPriceValue(order) ? (
+        {order.deliveryPrice !== undefined && order.deliveryPrice !== null ? (
           <div className="summary-row">
             <span>Livraison facturée</span>
             <strong className="mono">{formatDA(deliveryPriceValue(order))} DA</strong>

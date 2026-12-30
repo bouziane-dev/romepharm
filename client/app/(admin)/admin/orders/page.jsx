@@ -45,11 +45,22 @@ export default function AdminOrders() {
   const setDraft = (id) => (e) =>
     setPriceDrafts((prev) => ({ ...prev, [id]: e.target.value }));
 
+  const isPriceValid = (value) =>
+    value !== undefined &&
+    value !== null &&
+    String(value).trim() !== "" &&
+    Number.isFinite(Number(value)) &&
+    Number(value) >= 0;
+
   const confirm = (o) => {
+    if (!isPriceValid(priceDrafts[o.id])) return;
     const price = Number(priceDrafts[o.id]);
-    if (!(price > 0)) return;
     confirmOrder(o.id, price);
-    showToast(`Commande ${o.id} confirmée — livraison ${formatDA(price)}`);
+    showToast(
+      `Commande ${o.id} confirmée — ${
+        price === 0 ? "livraison offerte (0 DA)" : `livraison ${formatDA(price)}`
+      }`
+    );
   };
 
   const archive = (o) => {
@@ -154,16 +165,17 @@ export default function AdminOrders() {
                         <input
                           type="number"
                           className="text-input"
-                          style={{ width: 110, height: 34 }}
-                          min={1}
-                          placeholder="Prix livraison"
-                          title="Frais de livraison à fixer avant confirmation"
+                          style={{ width: 150, height: 34 }}
+                          min={0}
+                          step="1"
+                          placeholder="Prix livraison (0 possible)"
+                          title="Frais de livraison à fixer avant confirmation (0 autorisé)"
                           value={priceDrafts[o.id] ?? ""}
                           onChange={setDraft(o.id)}
                         />
                         <Button
                           onClick={() => confirm(o)}
-                          disabled={!(Number(priceDrafts[o.id]) > 0)}
+                          disabled={!isPriceValid(priceDrafts[o.id])}
                           style={{ display: "inline-flex" }}
                         >
                           Confirmer
@@ -172,7 +184,7 @@ export default function AdminOrders() {
                       </>
                     ) : (
                       <>
-                        {Number(o.deliveryPrice) > 0 ? (
+                        {o.deliveryPrice !== undefined && o.deliveryPrice !== null ? (
                           <span
                             className="mono"
                             style={{ fontSize: 11, color: "hsl(var(--muted-foreground))" }}
