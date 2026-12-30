@@ -103,9 +103,9 @@ export default function AdminShell({ children }) {
           <div className="sidebar-spacer" />
           <div className="sidebar-foot">
             <div className="client-chip">
-              <div className="avatar">RP</div>
+              <div className="avatar">XP</div>
               <div>
-                <strong>Romepharm</strong>
+                <strong>XPharm</strong>
                 <span>Service fournisseur</span>
               </div>
             </div>
@@ -145,7 +145,7 @@ export default function AdminShell({ children }) {
                   role="button"
                   tabIndex={0}
                 >
-                  <div className="avatar">RP</div>
+                  <div className="avatar">XP</div>
                   <span style={{ fontSize: 12, fontWeight: 700 }}>{adminName}</span>
                   <ChevronDown size={14} color="hsl(var(--muted-foreground))" />
                 </div>

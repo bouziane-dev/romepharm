@@ -62,7 +62,7 @@ export default function InvoicePage({ params }) {
           <div className="invoice-brand">
             <BrandMark />
             <div>
-              <div className="invoice-brand-name">Romepharm</div>
+              <div className="invoice-brand-name">XPharm</div>
               <div className="invoice-brand-sub">Parapharmacie — Fournisseur</div>
             </div>
           </div>
@@ -82,7 +82,7 @@ export default function InvoicePage({ params }) {
           <div>
             <div className="info-label">Fournisseur</div>
             <div className="info-value">
-              Romepharm Parapharmacie
+              XPharm Parapharmacie
               <br />
               Zone industrielle, Bab Ezzouar, Alger
               <br />

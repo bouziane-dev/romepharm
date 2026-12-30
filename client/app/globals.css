@@ -3,7 +3,7 @@
 @tailwind utilities;
 
 /* ============================================================
-   Design tokens — ROMEPHARM (botanical apothecary theme)
+   Design tokens - XPHARM (botanical apothecary theme)
    ============================================================ */
 
 :root {
@@ -1063,26 +1063,33 @@ p {
 }
 
 .data-table {
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
   width: 100%;
+  min-width: 640px;
 }
 
 .data-table th {
-  color: #cfe6d9;
-  letter-spacing: 0.1em;
+  color: #d9eee2;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   text-align: left;
   background: #12352a;
-  padding: 15px 20px;
-  font-size: 9px;
+  padding: 14px 18px;
+  font-size: 10px;
   font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+  vertical-align: middle;
 }
 
 .data-table td {
-  border-bottom: 1px solid hsl(var(--border));
+  border-bottom: 1px solid hsl(var(--card-border));
   color: hsl(var(--muted-foreground));
-  padding: 16px 20px;
-  font-size: 12px;
+  padding: 16px 18px;
+  font-size: 13px;
+  line-height: 1.45;
+  vertical-align: middle;
 }
 
 .data-table tr:last-child td {
@@ -1093,8 +1100,12 @@ p {
   transition: background-color 0.2s;
 }
 
+.data-table tbody tr:nth-child(even) {
+  background: #f7fbf8;
+}
+
 .data-table tbody tr:hover {
-  background: #f3faf5;
+  background: #edf7f1;
 }
 
 .data-table td strong {
@@ -3003,45 +3014,6 @@ p {
     font-size: 11px;
   }
 
-  .data-table thead {
-    display: none;
-  }
-
-  .data-table,
-  .data-table tbody,
-  .data-table tr,
-  .data-table td {
-    width: 100%;
-    display: block;
-  }
-
-  .data-table tr {
-    border-bottom: 1px solid hsl(var(--border));
-    padding: 15px;
-  }
-
-  .data-table tr:last-child {
-    border: 0;
-  }
-
-  .data-table td {
-    text-align: right;
-    border: 0;
-    justify-content: space-between;
-    gap: 10px;
-    padding: 4px 0;
-    display: flex;
-  }
-
-  .data-table td::before {
-    content: attr(data-label);
-    text-transform: uppercase;
-    color: hsl(var(--muted-foreground));
-    text-align: left;
-    font-size: 10px;
-    font-weight: 700;
-  }
-
   .cart-item {
     grid-template-columns: 1fr auto;
     gap: 10px;
@@ -4028,9 +4000,137 @@ p {
     justify-content: center;
   }
 
-  .data-table th,
-  .data-table td {
-    padding: 12px 14px;
+  .table-surface:has(.data-table) {
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    overflow: visible;
+    padding: 0;
+  }
+
+  .table-surface:has(.data-table) > h3 {
+    padding: 0 2px;
+  }
+
+  .data-table {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    border-collapse: separate;
+  }
+
+  .data-table thead {
+    display: none;
+  }
+
+  .data-table tbody {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .data-table tbody tr,
+  .data-table tbody tr:nth-child(even),
+  .data-table tbody tr:hover {
+    display: block;
+    background: hsl(var(--card));
+    border: 1px solid hsl(var(--card-border));
+    border-radius: 14px;
+    box-shadow: 0 6px 18px #223a2e10;
+    padding: 14px 16px;
+  }
+
+  .data-table tbody tr {
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+
+  .data-table tbody tr:hover {
+    border-color: #bcd9c8;
+    box-shadow: 0 8px 22px #223a2e18;
+  }
+
+  .data-table tbody td {
+    display: block;
+    width: 100%;
+    padding: 9px 0;
+    border: 0;
+    border-bottom: 1px dashed hsl(var(--border) / 0.8);
+    text-align: left !important;
+    font-size: 13px;
+    line-height: 1.45;
+    white-space: normal;
+  }
+
+  .data-table tbody td:last-child {
+    border-bottom: 0;
+    padding-bottom: 0;
+  }
+
+  .data-table tbody td:first-child {
+    padding-top: 0;
+  }
+
+  .data-table tbody td::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 3px;
+    color: hsl(var(--muted-foreground));
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    font-size: 9.5px;
+    font-weight: 700;
+  }
+
+  .data-table tbody td:first-child strong {
+    font-size: 14px;
+  }
+
+  .data-table tbody td[data-label="Action"] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    padding-top: 12px;
+    margin-top: 4px;
+    border-top: 1px solid hsl(var(--border));
+    border-bottom: 0;
+  }
+
+  .data-table tbody td[data-label="Action"]::before {
+    content: none;
+  }
+
+  .data-table tbody td[data-label="Action"] > * {
+    max-width: 100%;
+  }
+
+  .data-table tbody td[data-label="Action"] > div,
+  .data-table tbody td[data-label="Action"] .inline-actions {
+    margin-left: auto;
+  }
+
+  .data-table tbody td[data-label="Modifier"] {
+    display: block;
+    padding: 0;
+    border: 0;
+  }
+
+  .data-table tbody td[data-label="Modifier"]::before {
+    content: none;
+  }
+
+  .data-table tbody td[colspan] {
+    display: block;
+    padding: 20px 12px;
+    border: 0;
+    text-align: center !important;
+    color: hsl(var(--muted-foreground));
+  }
+
+  .data-table tbody td[colspan]::before {
+    content: none;
   }
 
   .modal-backdrop {
@@ -4059,14 +4159,6 @@ p {
   .batch-edit-form,
   .batch-edit-form.wide {
     grid-template-columns: 1fr;
-  }
-
-  .data-table td[data-label="Modifier"]::before {
-    content: none;
-  }
-
-  .data-table td[data-label="Modifier"] {
-    display: block;
   }
 
   .purchases-form-card {

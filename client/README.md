@@ -1,6 +1,6 @@
-# Romepharm — client
+# XPharm — client
 
-Next.js 14 (App Router) storefront and admin back office for the Romepharm B2B
+Next.js 14 (App Router) storefront and admin back office for the XPharm B2B
 parapharmacy ordering platform.
 
 ## Run

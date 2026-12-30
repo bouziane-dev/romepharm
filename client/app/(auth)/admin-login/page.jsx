@@ -80,12 +80,12 @@ export default function AdminLoginPage() {
           <Link
             href="/login"
             className="brand auth-mobile-brand"
-            aria-label="Romepharm — espace fournisseur"
+            aria-label="XPharm — espace fournisseur"
             data-testid="link-admin-logo-mobile"
           >
             <BrandMark />
             <div className="brand-copy">
-              <div className="brand-name">Romepharm</div>
+              <div className="brand-name">XPharm</div>
               <div className="brand-sub">Parapharmacie</div>
             </div>
           </Link>
@@ -104,7 +104,7 @@ export default function AdminLoginPage() {
                 <div className="eyebrow">Espace fournisseur</div>
                 <h1 className="auth-form-title">Connexion admin</h1>
                 <p className="auth-form-sub">
-                  Accédez au portail de gestion Romepharm.
+                  Accédez au portail de gestion XPharm.
                 </p>
               </div>
             </div>
@@ -185,7 +185,7 @@ export default function AdminLoginPage() {
           <div className="brand">
             <BrandMark />
             <div className="brand-copy">
-              <div className="brand-name">Romepharm</div>
+              <div className="brand-name">XPharm</div>
               <div className="brand-sub">Parapharmacie</div>
             </div>
           </div>

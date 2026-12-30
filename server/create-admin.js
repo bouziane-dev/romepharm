@@ -9,7 +9,7 @@ const ADMIN_DEFAULT = {
   name: "romadmin",
   password: "romepharm31admin",
   role: "admin",
-  pharmacyName: "Romepharm Service",
+  pharmacyName: "XPharm Service",
   phone: "021 55 72 44",
   address: "Zone industrielle, Bab Ezzouar, Alger",
   zone: "Bab Ezzouar",

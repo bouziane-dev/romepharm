@@ -172,7 +172,7 @@ export default function AdminDashboard() {
     <>
       <PageHeader
         eyebrow="Vue d'ensemble"
-        title="Bonjour, équipe Romepharm"
+        title="Bonjour, équipe XPharm"
         description="Suivez votre activité, vos ventes et vos clients en un coup d'œil."
         action={
           <Link href="/admin/statistics" className="button button-secondary">

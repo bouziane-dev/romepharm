@@ -128,7 +128,7 @@ export default function LoginPage() {
           >
             <BrandMark />
             <div className="brand-copy">
-              <div className="brand-name">Romepharm</div>
+              <div className="brand-name">XPharm</div>
               <div className="brand-sub">Parapharmacie</div>
             </div>
           </Link>
@@ -182,11 +182,11 @@ Tout ce dont votre pharmacie a besoin, en quelques clics.
             onClick={onBrandClick}
             onTouchEnd={onBrandTouchEnd}
             data-testid="link-auth-logo-mobile"
-            aria-label="Romepharm"
+            aria-label="XPharm"
           >
             <BrandMark />
             <div className="brand-copy">
-              <div className="brand-name">Romepharm</div>
+              <div className="brand-name">XPharm</div>
               <div className="brand-sub">Parapharmacie</div>
             </div>
           </Link>

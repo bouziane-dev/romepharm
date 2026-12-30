@@ -112,7 +112,7 @@ app.use("/api/stats", statsRoutes);
 app.use("/api/purchases", purchaseRoutes);
 
 app.get("/", (_req, res) => {
-  res.json({ message: "Romepharm API" });
+  res.json({ message: "XPharm API" });
 });
 
 app.use(errorHandler);

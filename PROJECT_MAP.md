@@ -1,6 +1,6 @@
 # PROJECT_MAP
 
-Romepharm — B2B parapharmacy supplier ordering demo.
+XPharm — B2B parapharmacy supplier ordering demo.
 
 ## Architecture
 
@@ -128,7 +128,7 @@ npm run dev            # start with nodemon (port 5000)
 - **Delivery is no longer free.** Checkout offers "Livraison à l'officine" / "Ramassage au dépôt", both priced "À confirmer".
 - **Admin confirmation flow** — `/admin/orders` reads live orders: each row links to `/admin/orders/[id]` (full admin detail page). Pending rows show delivery-price input + "Confirmer" → `confirmOrder` → status "Confirmée" + `deliveryPrice`. When API is available, this persists to MongoDB and creates a notification.
 - Order objects may carry `deliveryPrice`; buyer order detail and invoice add it when present, otherwise show "À confirmer".
-- **Invoice** — `/orders/[id]/facture` renders a printable invoice (brand header "Romepharm", supplier/client blocks, lines with discounted unit prices, subtotal + delivery + TTC). Print via `window.print()` with `@media print` CSS. No payment terms on the invoice footer.
+- **Invoice** — `/orders/[id]/facture` renders a printable invoice (brand header "XPharm", supplier/client blocks, lines with discounted unit prices, subtotal + delivery + TTC). Print via `window.print()` with `@media print` CSS. No payment terms on the invoice footer.
 - Order ids are purely numeric prefixed with `#` (e.g. `#5201`). Product codes are also numeric (`0001`, …). Dynamic order pages resolve ids via `decodeURIComponent(params.id)`.
 
 ### Site Settings (added 2026-08)
@@ -154,7 +154,7 @@ npm run dev            # start with nodemon (port 5000)
 
 - The monthly allowed credit ("encours autorisé") was removed from the buyer side. Admin clients page still tracks per-pharmacy `encours`.
 
-### Design System (Romepharm identity)
+### Design System (XPharm identity)
 
 - Palette: deep forest sidebar (`--sidebar`), emerald primary, warm gold accent,
   ivory background. All tokens live in `client/app/globals.css`.
