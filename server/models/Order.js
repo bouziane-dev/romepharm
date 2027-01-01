@@ -95,7 +95,12 @@ const orderSchema = new mongoose.Schema(
       ref: "User",
     },
   },
-  { timestamps: true, toJSON: { virtuals: true }, toObject: { virtuals: true } }
+  {
+    timestamps: true,
+    id: false,
+    toJSON: { virtuals: true },
+    toObject: { virtuals: true },
+  }
 );
 
 orderSchema.virtual("id").get(function () {

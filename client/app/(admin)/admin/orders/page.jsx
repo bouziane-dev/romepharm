@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Search, Check, ChevronRight, Archive, Trash2, ShieldAlert } from "lucide-react";
 import PageHeader from "@/components/ui/PageHeader";
@@ -21,12 +21,25 @@ const STATUSES = [
 ];
 
 export default function AdminOrders() {
-  const { orders, confirmOrder, archiveOrder, removeOrder, showToast, users } = useStore();
+  const { orders, refreshOrders, confirmOrder, archiveOrder, removeOrder, showToast, users } = useStore();
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState(STATUSES[0]);
   const [priceDrafts, setPriceDrafts] = useState({});
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [confirmStep, setConfirmStep] = useState(0);
+
+  useEffect(() => {
+    const refreshOnFocus = () => {
+      if (document.visibilityState === "visible") refreshOrders();
+    };
+    refreshOrders();
+    window.addEventListener("focus", refreshOrders);
+    document.addEventListener("visibilitychange", refreshOnFocus);
+    return () => {
+      window.removeEventListener("focus", refreshOrders);
+      document.removeEventListener("visibilitychange", refreshOnFocus);
+    };
+  }, [refreshOrders]);
 
   const clientName = (order) => {
     const u = users.find((x) => x._id === order.clientId || x.id === order.clientId);

@@ -105,9 +105,22 @@ function TopProducts({ data }) {
 }
 
 export default function AdminDashboard() {
-  const { orders, apiAvailable, hydrated } = useStore();
+  const { orders, refreshOrders, apiAvailable, hydrated } = useStore();
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const refreshOnFocus = () => {
+      if (document.visibilityState === "visible") refreshOrders();
+    };
+    refreshOrders();
+    window.addEventListener("focus", refreshOrders);
+    document.addEventListener("visibilitychange", refreshOnFocus);
+    return () => {
+      window.removeEventListener("focus", refreshOrders);
+      document.removeEventListener("visibilitychange", refreshOnFocus);
+    };
+  }, [refreshOrders]);
 
   useEffect(() => {
     let active = true;

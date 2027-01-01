@@ -360,6 +360,17 @@ export function StoreProvider({ children }) {
     0
   );
 
+  const refreshOrders = useCallback(async () => {
+    if (!apiAvailable) return null;
+    try {
+      const list = await api.orders.list();
+      setOrders(list);
+      return list;
+    } catch {
+      return null;
+    }
+  }, [apiAvailable]);
+
   const placeOrder = useCallback(
     async (delivery, notes, idempotencyKey) => {
       if (!apiAvailable) {
@@ -378,12 +389,16 @@ export function StoreProvider({ children }) {
           ...prev.filter((o) => o.id !== order.id),
           order,
         ]);
-        const notifs = await api.notifications.list();
-        setNotifications(notifs);
+        try {
+          const notifs = await api.notifications.list();
+          setNotifications(notifs);
+        } catch {}
         setCart([]);
         return order;
       } catch (e) {
-        throw new Error("Impossible d'enregistrer la commande. Réessayez.");
+        throw new Error(
+          e?.message || "Impossible d'enregistrer la commande. Réessayez."
+        );
       }
     },
     [cart, cartTotal, apiAvailable]
@@ -551,7 +566,7 @@ export function StoreProvider({ children }) {
         setCurrentUser(user);
         setApiAvailable(true);
 
-        const results = await Promise.all([
+        const results = await Promise.allSettled([
           api.products.list(),
           api.orders.list(),
           api.notifications.list(),
@@ -559,11 +574,13 @@ export function StoreProvider({ children }) {
           user.role === "admin" ? api.users.list() : Promise.resolve([]),
         ]);
 
-        setProducts(results[0]);
-        setOrders(results[1]);
-        setNotifications(results[2]);
-        setSiteSettings(results[3]);
-        if (user.role === "admin") setUsers(results[4]);
+        if (results[0].status === "fulfilled") setProducts(results[0].value);
+        if (results[1].status === "fulfilled") setOrders(results[1].value);
+        if (results[2].status === "fulfilled") setNotifications(results[2].value);
+        if (results[3].status === "fulfilled") setSiteSettings(results[3].value);
+        if (user.role === "admin" && results[4].status === "fulfilled") {
+          setUsers(results[4].value);
+        }
         writeStorage(KEYS.session, { name });
         return user;
       } catch {
@@ -665,6 +682,7 @@ export function StoreProvider({ children }) {
         removeFromCart,
         clearCart,
         orders,
+        refreshOrders,
         placeOrder,
         setOrderDelivery,
         confirmOrder,

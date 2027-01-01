@@ -56,8 +56,8 @@ export default function CheckoutPage() {
       setConfirmedOrder(order);
       setDeliveryDeclined(false);
       showToast("Commande confirmée avec succès");
-    } catch {
-      showToast("Impossible d'enregistrer la commande. Réessayez.");
+    } catch (err) {
+      showToast(err?.message || "Impossible d'enregistrer la commande. Réessayez.");
     } finally {
       setSubmitting(false);
     }

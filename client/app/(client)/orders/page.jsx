@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import Link from "next/link";
 import { Plus, ChevronRight, Package } from "lucide-react";
 import { useStore } from "@/components/store";
@@ -9,7 +10,20 @@ import { OrderStatusBadge } from "@/components/ui/StatusBadge";
 import { formatDA } from "@/lib/format";
 
 export default function OrdersPage() {
-  const { orders, hydrated } = useStore();
+  const { orders, refreshOrders, hydrated } = useStore();
+
+  useEffect(() => {
+    const refreshOnFocus = () => {
+      if (document.visibilityState === "visible") refreshOrders();
+    };
+    refreshOrders();
+    window.addEventListener("focus", refreshOrders);
+    document.addEventListener("visibilitychange", refreshOnFocus);
+    return () => {
+      window.removeEventListener("focus", refreshOrders);
+      document.removeEventListener("visibilitychange", refreshOnFocus);
+    };
+  }, [refreshOrders]);
 
   return (
     <>
